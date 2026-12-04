@@ -1028,20 +1028,20 @@ input[type='range'] {
 }
 
 .scrub-wrap {
-  flex: 1;
-  min-width: 160px;
+  flex: 1 1 84px;
+  min-width: 84px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .progress-mono {
   font-family: var(--font-macos);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
-  min-width: 40px;
+  min-width: 34px;
   text-align: right;
 }
 
@@ -2409,15 +2409,19 @@ input[type='range'] {
 
 /* Floating Eyedropper & Zoom HUD (Light & Dark Adaptive) */
 .macos-hud-pill {
+  top: auto;
+  right: auto;
   bottom: 14px;
   left: 16px;
+  width: fit-content;
+  max-width: calc(100% - 210px);
   transform: none;
   background: var(--bg-panel);
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid var(--border-subtle);
   border-radius: 9px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   font-size: 11.5px;
   color: var(--text-secondary);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
@@ -2494,23 +2498,126 @@ input[type='range'] {
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
   border-top: 1px solid var(--border-subtle);
-  padding: 8px 16px;
+  padding: 7px 12px;
+  gap: 8px;
+}
+
+.transport-group {
+  gap: 5px;
 }
 
 .transport-bar .btn {
-  height: 29px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
+  gap: 5px;
   background: var(--bg-card-elevated);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.transport-bar .btn-sound.is-sound-on,
+.transport-bar .btn-loop.is-loop-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.compare-toggle-btn.is-active,
+.macos-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.stage-stats-row {
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Miniatura PiP discreta de la imagen original en la esquina de la simulación */
+.workspace-origin-pip {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.origin-pip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.origin-pip-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.origin-pip-toggle {
+  appearance: none;
+  border: 0;
+  background: rgba(120, 120, 128, 0.16);
+  color: var(--text-secondary);
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.origin-pip-toggle:hover {
+  background: rgba(120, 120, 128, 0.28);
+  color: var(--text-primary);
+}
+
+.origin-pip-frame {
+  width: 96px;
+  height: 96px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.12) 75%);
+  background-color: rgba(128, 128, 128, 0.06);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
   border: 1px solid var(--border-subtle);
 }
 
-.transport-bar .btn-sound.is-sound-on {
-  background: rgba(120, 120, 128, 0.18);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+.origin-pip-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .transport-bar #selVideoFormat {

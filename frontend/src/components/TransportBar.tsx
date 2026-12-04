@@ -6,6 +6,7 @@ interface TransportBarProps {
   engine: FourierStudioEngine;
   snapshot: StudioStatusSnapshot;
   soundEnabled: boolean;
+  loopPlayback: boolean;
   videoFormat: VideoFormat;
   onVideoFormatChange: (fmt: VideoFormat) => void;
   onExportPng: () => void;
@@ -18,6 +19,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
   engine,
   snapshot,
   soundEnabled,
+  loopPlayback,
   videoFormat,
   onVideoFormatChange,
   onExportPng,
@@ -64,34 +66,57 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           type="button"
           className="btn btn-icon-label"
           disabled={disabledPlayback}
+          title="Reiniciar animación"
+          aria-label="Reiniciar animación"
           onClick={() => engine.restartAnimation()}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
           </svg>
-          <span>Reiniciar</span>
         </button>
         <button
           id="btnFinishReveal"
           type="button"
           className="btn btn-icon-label"
           disabled={disabledPlayback}
+          title="Ir al final (100%)"
+          aria-label="Ir al final"
           onClick={() => engine.finishRevealNow()}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M5 5l10 7-10 7V5zm12 0h2.5v14H17V5z" />
           </svg>
-          <span>Final</span>
+        </button>
+        <button
+          id="btnToggleLoop"
+          type="button"
+          aria-pressed={loopPlayback}
+          title={
+            loopPlayback
+              ? 'Reproducción en bucle activada (se repite al terminar)'
+              : 'Reproducción en bucle desactivada (se detiene al final)'
+          }
+          className={`btn btn-icon-label btn-loop ${loopPlayback ? 'is-loop-on' : 'is-loop-off'}`}
+          onClick={() => engine.toggleLoopPlayback()}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M17 2l4 4-4 4" />
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+            <path d="M7 22l-4-4 4-4" />
+            <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+          </svg>
+          <span>Bucle</span>
         </button>
         <button
           id="btnToggleSound"
           type="button"
           aria-pressed={soundEnabled}
+          title={soundEnabled ? 'Sonido activado' : 'Sonido silenciado'}
           className={`btn btn-icon-label btn-sound ${soundEnabled ? 'is-sound-on' : 'is-sound-off'}`}
           onClick={() => engine.toggleSound()}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
             {soundEnabled ? (
               <>
@@ -105,7 +130,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
               </>
             )}
           </svg>
-          <span>{soundEnabled ? 'Sonido On' : 'Silencio'}</span>
+          <span>{soundEnabled ? 'Audio' : 'Mudo'}</span>
         </button>
       </div>
 
@@ -135,9 +160,10 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           type="button"
           className="btn"
           disabled={!snapshot.hasImage || snapshot.isGenerating || snapshot.isRecording}
+          title="Exportar imagen PNG actual"
           onClick={onExportPng}
         >
-          Exportar PNG
+          PNG
         </button>
         <select
           id="selVideoFormat"

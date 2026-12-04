@@ -4,6 +4,7 @@ import { SidebarControls } from './components/SidebarControls';
 import { TransportBar } from './components/TransportBar';
 import { FourierStudioEngine } from './engine/studioEngine';
 import type {
+  CanvasAspect,
   ResolvedTheme,
   StageTab,
   StudioConfig,
@@ -59,6 +60,7 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
     soundVol: 70,
     showFormula: true,
     showRefGhost: false,
+    loopPlayback: true,
   };
 }
 
@@ -235,10 +237,12 @@ export const App: React.FC = () => {
           canvasBg={config.canvasBg}
           onMountCanvas={handleMountCanvas}
           onViewTabChange={(t: StageTab) => engine.setViewTab(t)}
+          onAspectChange={(asp: CanvasAspect) => engine.setAspect(asp)}
           onCanvasClick={(x, y) => engine.handleCanvasClick(x, y)}
           onUndoBgSeed={() => engine.undoLastBgSeed()}
           onClearBgSeeds={() => engine.clearAllBgSeeds()}
           onCompareOriginalChange={(active) => engine.setCompareOriginal(active)}
+          onToggleCompareOriginal={() => engine.toggleCompareOriginal()}
           onOverlayTestClick={() => executeDirectSourceAction(() => engine.loadParametricTest())}
         />
 
@@ -246,6 +250,7 @@ export const App: React.FC = () => {
           engine={engine}
           snapshot={snapshot}
           soundEnabled={config.soundEnabled}
+          loopPlayback={config.loopPlayback}
           videoFormat={videoFormat}
           onVideoFormatChange={setVideoFormat}
           onExportPng={() => void engine.exportPng()}

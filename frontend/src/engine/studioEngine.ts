@@ -47,8 +47,8 @@ import { exportFourierVideoOffline, triggerBlobDownload } from './videoExport';
 export type SnapshotListener = (snapshot: StudioStatusSnapshot) => void;
 export type ProgressUiListener = (progress01: number) => void;
 
-const DEFAULT_LOGICAL_W = 1920;
-const DEFAULT_LOGICAL_H = 1080;
+const DEFAULT_LOGICAL_W = 1080;
+const DEFAULT_LOGICAL_H = 1920;
 
 export class FourierStudioEngine {
   private liveCanvas: HTMLCanvasElement | null = null;
@@ -68,7 +68,7 @@ export class FourierStudioEngine {
   private logicalWidth = DEFAULT_LOGICAL_W;
   private logicalHeight = DEFAULT_LOGICAL_H;
   private previewScale = 0.5;
-  private currentAspect: CanvasAspect = '16:9';
+  private currentAspect: CanvasAspect = '9:16';
 
   private config: StudioConfig;
   private listeners = new Set<SnapshotListener>();
@@ -84,6 +84,7 @@ export class FourierStudioEngine {
   };
 
   private source: LoadedImageSource | null = null;
+  private sourceThumbUrl = '';
   private customBgSeeds: CustomBgSeed[] = [];
   private cachedExtraction: ExtractionResult | null = null;
   private lastImgSignature = '';
@@ -100,7 +101,7 @@ export class FourierStudioEngine {
   private lastLayout: StageLayout | null = null;
   private lastMaskViewLayout: MaskViewLayout | null = null;
 
-  private activeViewTab: StageTab = 'original';
+  private activeViewTab: StageTab = 'mask';
   private compareOriginal = false;
   private hasGenerated = false;
   private hasExportedCurrent = false;
@@ -108,6 +109,7 @@ export class FourierStudioEngine {
   private isGenerating = false;
   private loadingMessage = 'Vectorizando y calculando FFT 2D...';
   private isPlaying = false;
+  private loopHoldRemainingSec = 0;
   private animProgress = 0;
   private liveCursor: TimelineCursor = { stageIndex: -1, stepIndex: -1 };
   private rafId = 0;
@@ -169,6 +171,7 @@ export class FourierStudioEngine {
       hasImage: Boolean(this.source),
       imageName: this.source ? this.source.name : 'Sin imagen',
       imageDims: this.source ? `${this.source.width}×${this.source.height}` : '',
+      sourceThumbUrl: this.sourceThumbUrl,
       readyToGenerate: Boolean(this.source && !this.hasGenerated),
       hasGenerated: this.hasGenerated,
       hasExportedCurrent: this.hasExportedCurrent,
@@ -341,13 +344,33 @@ export class FourierStudioEngine {
       const circleAlpha = this.config.circleAlpha / 100;
 
       if (this.isPlaying) {
-        this.animProgress += dt / getTotalAnimDurationSec(this.timelineStages, speed);
         if (this.animProgress >= 1.0) {
-          this.animProgress = 1.0;
-          this.isPlaying = false;
-          this.emitSnapshot();
+          this.liveAudio.silence();
+          if (this.config.loopPlayback && !this.fallbackMediaRecorder) {
+            this.loopHoldRemainingSec -= dt;
+            if (this.loopHoldRemainingSec <= 0) {
+              this.resetAnimation(true);
+              if (this.config.soundEnabled) this.liveAudio.ensureReady();
+            }
+          } else {
+            this.animProgress = 1.0;
+            this.isPlaying = false;
+            this.emitSnapshot();
+          }
+        } else {
+          this.animProgress += dt / getTotalAnimDurationSec(this.timelineStages, speed);
+          if (this.animProgress >= 1.0) {
+            this.animProgress = 1.0;
+            if (this.config.loopPlayback && !this.fallbackMediaRecorder) {
+              this.loopHoldRemainingSec = 1.6;
+              this.liveAudio.silence();
+            } else {
+              this.isPlaying = false;
+              this.emitSnapshot();
+            }
+          }
+          this.emitProgress();
         }
-        this.emitProgress();
       }
 
       const prevIdx = this.liveCursor.stageIndex;
@@ -669,6 +692,14 @@ export class FourierStudioEngine {
     if (extractionChanged) {
       this.lastImgSignature = '';
       if (this.source) {
+        if (prev.bgMode !== next.bgMode || prev.bgTol !== next.bgTol) {
+          this.activeViewTab = 'mask';
+          if (this.isPlaying) {
+            this.isPlaying = false;
+            this.loopHoldRemainingSec = 0;
+            this.liveAudio.silence();
+          }
+        }
         void this.ensureExtractionAndMaskPreview(true);
       }
     }
@@ -714,9 +745,12 @@ export class FourierStudioEngine {
     if (!this.source || this.isRecording) return;
     if (tab === 'simulation' && !this.hasGenerated) return;
     this.activeViewTab = tab;
-    this.compareOriginal = false;
+    if (tab !== 'mask') {
+      this.compareOriginal = false;
+    }
     if (tab !== 'simulation' && this.isPlaying) {
       this.isPlaying = false;
+      this.loopHoldRemainingSec = 0;
       this.liveAudio.silence();
     }
     if (tab === 'mask' && this.source) {
@@ -727,10 +761,28 @@ export class FourierStudioEngine {
   }
 
   setCompareOriginal(active: boolean): void {
-    if (this.compareOriginal === active) return;
+    if (!this.source && active) return;
+    if (active && this.activeViewTab !== 'mask') {
+      this.activeViewTab = 'mask';
+      if (this.isPlaying) {
+        this.isPlaying = false;
+        this.loopHoldRemainingSec = 0;
+        this.liveAudio.silence();
+      }
+      void this.ensureExtractionAndMaskPreview(false);
+    }
+    if (this.compareOriginal === active) {
+      this.renderCurrentFrameImmediate();
+      this.emitSnapshot();
+      return;
+    }
     this.compareOriginal = active;
     this.renderCurrentFrameImmediate();
     this.emitSnapshot();
+  }
+
+  toggleCompareOriginal(): void {
+    this.setCompareOriginal(!this.compareOriginal);
   }
 
   reportNotice(msg: string, isError = false): void {
@@ -739,11 +791,32 @@ export class FourierStudioEngine {
     this.emitSnapshot();
   }
 
+  private buildSourceThumbDataUrl(src: LoadedImageSource): string {
+    try {
+      const maxDim = 240;
+      const sc = Math.min(1, maxDim / Math.max(1, src.width), maxDim / Math.max(1, src.height));
+      const w = Math.max(16, Math.round(src.width * sc));
+      const h = Math.max(16, Math.round(src.height * sc));
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      if (!ctx) return '';
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(src.canvas, 0, 0, w, h);
+      return c.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
   clearSource(): void {
     this.loadSeq++;
     this.generateSeq++;
     this.extractSeq++;
     this.source = null;
+    this.sourceThumbUrl = '';
     this.customBgSeeds = [];
     this.cachedExtraction = null;
     this.lastImgSignature = '';
@@ -754,7 +827,7 @@ export class FourierStudioEngine {
     this.hasExportedCurrent = false;
     this.needsRegenerate = true;
     this.isGenerating = false;
-    this.activeViewTab = 'original';
+    this.activeViewTab = 'mask';
     this.timelineStages = [];
     this.finalArms = [];
     this.spectrumStats = null;
@@ -763,6 +836,7 @@ export class FourierStudioEngine {
     this.liveCursor = { stageIndex: -1, stepIndex: -1 };
     this.animProgress = 0;
     this.isPlaying = false;
+    this.loopHoldRemainingSec = 0;
     this.parsevalEnergyPct = 0;
     this.statsInfo = 'Esperando imagen';
     this.previewSummaryMeta = 'Vista previa interactiva en el lienzo principal al cargar imagen.';
@@ -786,6 +860,7 @@ export class FourierStudioEngine {
     this.extractSeq++;
     this.isGenerating = false;
     this.source = src;
+    this.sourceThumbUrl = this.buildSourceThumbDataUrl(src);
     this.customBgSeeds = [];
     this.cachedExtraction = null;
     this.lastLayout = null;
@@ -794,7 +869,7 @@ export class FourierStudioEngine {
     this.hasGenerated = false;
     this.hasExportedCurrent = false;
     this.needsRegenerate = true;
-    this.activeViewTab = 'original';
+    this.activeViewTab = 'mask';
     this.timelineStages = [];
     this.finalArms = [];
     this.spectrumStats = null;
@@ -803,6 +878,7 @@ export class FourierStudioEngine {
     this.liveCursor = { stageIndex: -1, stepIndex: -1 };
     this.animProgress = 0;
     this.isPlaying = false;
+    this.loopHoldRemainingSec = 0;
     this.parsevalEnergyPct = 0;
     this.urlFeedback = '';
     this.urlFeedbackError = false;
@@ -1063,6 +1139,7 @@ export class FourierStudioEngine {
       return;
     }
     this.isPlaying = !this.isPlaying;
+    this.loopHoldRemainingSec = 0;
     if (this.isPlaying && this.config.soundEnabled) {
       this.liveAudio.ensureReady();
     } else if (!this.isPlaying) {
@@ -1080,6 +1157,7 @@ export class FourierStudioEngine {
   finishRevealNow(): void {
     if (!this.hasGenerated || this.timelineStages.length === 0) return;
     this.isPlaying = false;
+    this.loopHoldRemainingSec = 0;
     this.liveAudio.silence();
     this.animProgress = 1.0;
     this.rebuildStateToProgress(1.0);
@@ -1090,10 +1168,18 @@ export class FourierStudioEngine {
   scrubTo(progress01: number): void {
     if (!this.hasGenerated || this.timelineStages.length === 0) return;
     this.isPlaying = false;
+    this.loopHoldRemainingSec = 0;
     this.liveAudio.silence();
     this.animProgress = Math.max(0, Math.min(1, progress01));
     this.rebuildStateToProgress(this.animProgress);
     this.emitProgress();
+    this.emitSnapshot();
+  }
+
+  toggleLoopPlayback(): void {
+    const next = !this.config.loopPlayback;
+    this.config.loopPlayback = next;
+    this.loopHoldRemainingSec = 0;
     this.emitSnapshot();
   }
 
@@ -1110,6 +1196,7 @@ export class FourierStudioEngine {
   }
 
   private resetAnimation(autoPlay = true): void {
+    this.loopHoldRemainingSec = 0;
     this.animProgress = 0;
     this.liveCursor = { stageIndex: -1, stepIndex: -1 };
     this.liveAudio.resetTrack(this.timelineStages.length > 0);

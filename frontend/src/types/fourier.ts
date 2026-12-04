@@ -192,6 +192,7 @@ export interface StudioConfig {
   soundVol: number; // 0..100
   showFormula: boolean;
   showRefGhost: boolean;
+  loopPlayback: boolean;
 }
 
 export interface BackendHealth {
@@ -249,6 +250,7 @@ export interface StudioStatusSnapshot {
   hasImage: boolean;
   imageName: string;
   imageDims: string;
+  sourceThumbUrl: string;
   readyToGenerate: boolean;
   hasGenerated: boolean;
   hasExportedCurrent: boolean;

@@ -285,16 +285,20 @@ export function strokeExtractionVectorsTo(
           ? resolveSegmentStrokeColor(metas[k], colorPref, renderMode, bgHex, effFillAlpha)
           : runColor;
       if (c !== runColor) {
-        tCtx.strokeStyle = runColor;
-        tCtx.stroke();
+        if (runColor !== 'none') {
+          tCtx.strokeStyle = runColor;
+          tCtx.stroke();
+        }
         tCtx.beginPath();
         tCtx.moveTo(pts[k - 1].x * sc + ox, pts[k - 1].y * sc + oy);
         runColor = c;
       }
       tCtx.lineTo(pts[k].x * sc + ox, pts[k].y * sc + oy);
     }
-    tCtx.strokeStyle = runColor;
-    tCtx.stroke();
+    if (runColor !== 'none') {
+      tCtx.strokeStyle = runColor;
+      tCtx.stroke();
+    }
   };
 
   for (let s = 0; s < filledShapes.length; s++) {
@@ -307,7 +311,9 @@ export function strokeExtractionVectorsTo(
 
   for (let i = 0; i < polylines.length; i++) {
     const seg = polylines[i];
-    tCtx.strokeStyle = resolveSegmentStrokeColor(seg, colorPref, renderMode, bgHex, effFillAlpha);
+    const col = resolveSegmentStrokeColor(seg, colorPref, renderMode, bgHex, effFillAlpha);
+    if (col === 'none') continue;
+    tCtx.strokeStyle = col;
     tCtx.beginPath();
     for (let k = 0; k < seg.pts.length; k++) {
       const x = seg.pts[k].x * sc + ox;
@@ -1041,6 +1047,174 @@ export function renderCompositeFrame(opts: CompositeFrameOptions): void {
   targetCtx.restore();
 }
 
+function drawCheckerboardRect(
+  ctx: CanvasRenderingContext2D,
+  ox: number,
+  oy: number,
+  boxW: number,
+  boxH: number,
+  tileSize: number,
+  isDarkBg: boolean,
+  uiScale: number,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ox, oy, boxW, boxH);
+  ctx.clip();
+  ctx.fillStyle = isDarkBg ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.06)';
+  for (let gy = 0; gy < boxH; gy += tileSize) {
+    const row = Math.floor(gy / tileSize);
+    for (let gx = 0; gx < boxW; gx += tileSize) {
+      const col = Math.floor(gx / tileSize);
+      if (((row + col) & 1) === 0) {
+        ctx.fillRect(ox + gx, oy + gy, tileSize, tileSize);
+      }
+    }
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = isDarkBg ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.18)';
+  ctx.lineWidth = Math.max(1, uiScale);
+  ctx.setLineDash([6 * uiScale, 5 * uiScale]);
+  ctx.strokeRect(ox, oy, boxW, boxH);
+  ctx.restore();
+}
+
+function drawPreviewBadge(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  topY: number,
+  uiScale: number,
+  isDarkBg: boolean,
+  isAccent = false,
+): void {
+  const fontSize = Math.max(10, Math.round(13 * uiScale));
+  ctx.save();
+  ctx.font = `600 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+  const textW = ctx.measureText(text).width;
+  const padX = 11 * uiScale;
+  const badgeW = textW + padX * 2;
+  const badgeH = fontSize + 10 * uiScale;
+  const bx = cx - badgeW / 2;
+  ctx.fillStyle = isAccent
+    ? isDarkBg
+      ? 'rgba(10, 132, 255, 0.24)'
+      : 'rgba(0, 122, 255, 0.14)'
+    : isDarkBg
+      ? 'rgba(15, 23, 42, 0.72)'
+      : 'rgba(15, 23, 42, 0.08)';
+  ctx.strokeStyle = isAccent
+    ? 'rgba(56, 189, 248, 0.55)'
+    : isDarkBg
+      ? 'rgba(148, 163, 184, 0.28)'
+      : 'rgba(15, 23, 42, 0.16)';
+  ctx.lineWidth = Math.max(1, uiScale);
+  ctx.beginPath();
+  ctx.roundRect(bx, topY, badgeW, badgeH, badgeH / 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isAccent ? (isDarkBg ? '#e0f2fe' : '#0369a1') : isDarkBg ? '#cbd5e1' : '#334155';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, cx, topY + badgeH / 2);
+  ctx.restore();
+}
+
+function drawExtractedFinalPreview(
+  ctx: CanvasRenderingContext2D,
+  ox: number,
+  oy: number,
+  sc: number,
+  boxW: number,
+  boxH: number,
+  uiScale: number,
+  extraction: ExtractionResult,
+  renderMode: RenderMode,
+  colorPref: string,
+  canvasBg: string,
+  fillAlpha: number,
+  strokeW: number,
+): void {
+  const isDarkBg = !isLightCanvasBg(canvasBg);
+  const tileSize = Math.max(12 * uiScale, Math.min(boxW, boxH) / 16);
+  drawCheckerboardRect(ctx, ox, oy, boxW, boxH, tileSize, isDarkBg, uiScale);
+
+  const { posterCanvas, filledShapes = [] } = extraction;
+  const noFill = isNoFillRenderMode(renderMode);
+
+  if (noFill) {
+    // En Trazos o Silueta mostramos la foto recortada muy tenue como referencia de recorte/cuentagotas
+    // y encima el trazado vectorial exacto con el color y grosor elegidos.
+    if (posterCanvas) {
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(posterCanvas, ox, oy, boxW, boxH);
+      ctx.restore();
+    }
+  } else if (renderMode === 'tiktok_exact' && filledShapes.length > 0 && fillAlpha > 0) {
+    ctx.save();
+    const sorted = filledShapes.slice().sort((a, b) => a.depth - b.depth || b.area - a.area || a.id - b.id);
+    ctx.globalAlpha = fillAlpha;
+    for (let i = 0; i < sorted.length; i++) {
+      const sh = sorted[i];
+      if (!sh.outerLoop || sh.outerLoop.length < 3) continue;
+      ctx.beginPath();
+      for (let k = 0; k < sh.outerLoop.length; k++) {
+        const px = sh.outerLoop[k].x * sc + ox;
+        const py = sh.outerLoop[k].y * sc + oy;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      for (let h = 0; h < sh.holes.length; h++) {
+        const hole = sh.holes[h];
+        if (!hole || hole.length < 3) continue;
+        for (let k = 0; k < hole.length; k++) {
+          const px = hole[k].x * sc + ox;
+          const py = hole[k].y * sc + oy;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = sh.fillColor;
+      ctx.fill('evenodd');
+    }
+    ctx.restore();
+  } else if (posterCanvas && fillAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = fillAlpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(posterCanvas, ox, oy, boxW, boxH);
+    ctx.restore();
+  }
+
+  // Dibujar los contornos reales exactamente como aparecerán al finalizar la Etapa 5
+  const hideStroke = !noFill && colorPref === 'none';
+  if (!hideStroke) {
+    ctx.save();
+    ctx.lineWidth = Math.max(0.9 * uiScale, strokeW * uiScale);
+    strokeExtractionVectorsTo(
+      ctx,
+      extraction,
+      sc,
+      ox,
+      oy,
+      colorPref,
+      renderMode,
+      canvasBg,
+      fillAlpha,
+    );
+    ctx.restore();
+  }
+}
+
 export function renderSourcePreviewTab(
   targetCtx: CanvasRenderingContext2D,
   bufW: number,
@@ -1049,16 +1223,16 @@ export function renderSourcePreviewTab(
   logicalH: number,
   scale: number,
   viewTab: StageTab,
-  isPeekingOriginal: boolean,
+  isComparingOriginal: boolean,
   sourceCanvas: HTMLCanvasElement | null,
   extraction: ExtractionResult | null,
   canvasBg: string,
   revealMode: string,
   showFormula: boolean,
-  _renderMode: RenderMode,
-  _colorPref: string,
-  _fillAlpha: number,
-  _strokeW: number,
+  renderMode: RenderMode,
+  colorPref: string,
+  fillAlpha: number,
+  strokeW: number,
 ): MaskViewLayout | null {
   targetCtx.save();
   targetCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1071,11 +1245,98 @@ export function renderSourcePreviewTab(
   targetCtx.setTransform(scale, 0, 0, scale, 0, 0);
 
   const baseTop = computeStageTopPad(logicalW, logicalH, revealMode, showFormula);
-  const topPad = viewTab === 'mask' ? Math.max(baseTop, logicalH * 0.085) : baseTop;
-  const availW = logicalW * 0.88;
-  const availH = logicalH - topPad - logicalH * 0.05;
-  const uiScale = Math.min(logicalW / 720, logicalH / 760);
-  const effectiveTab = viewTab === 'mask' && isPeekingOriginal ? 'original' : viewTab;
+  const topPad = viewTab === 'mask' ? Math.max(baseTop, logicalH * 0.065) : baseTop;
+  const availW = logicalW * 0.9;
+  const availH = logicalH - topPad - logicalH * 0.065;
+  const uiScale = getUiScale(logicalW, logicalH);
+  const isDarkBg = !isLightCanvasBg(canvasBg);
+
+  if (viewTab === 'mask' && isComparingOriginal && extraction) {
+    const { pw, ph } = extraction;
+    const sw = sourceCanvas.width;
+    const sh = sourceCanvas.height;
+    const labelHeadH = Math.max(28, 36 * uiScale);
+    const gap = Math.max(16, 28 * uiScale);
+
+    // Elegir distribución lado a lado vs arriba/abajo según cuál aprovecha más espacio en el formato activo
+    const hCellW = (availW - gap) / 2;
+    const hCellH = availH - labelHeadH;
+    const hScale = Math.min(hCellW / pw, hCellH / ph);
+
+    const vCellW = availW;
+    const vCellH = (availH - gap) / 2 - labelHeadH;
+    const vScale = Math.min(vCellW / pw, vCellH / ph);
+
+    const useHorizontalSplit = hScale >= vScale;
+    const scPreview = useHorizontalSplit ? hScale : vScale;
+    const scOrig = Math.min(
+      (useHorizontalSplit ? hCellW : vCellW) / sw,
+      (useHorizontalSplit ? hCellH : vCellH) / sh,
+    );
+
+    const startX = (logicalW - availW) / 2;
+    let oxOrig = 0;
+    let oyOrig = 0;
+    let oxPrev = 0;
+    let oyPrev = 0;
+    let origBadgeX = 0;
+    let origBadgeY = 0;
+    let prevBadgeX = 0;
+    let prevBadgeY = 0;
+
+    if (useHorizontalSplit) {
+      oxOrig = startX + (hCellW - sw * scOrig) / 2;
+      oyOrig = topPad + labelHeadH + (hCellH - sh * scOrig) / 2;
+      oxPrev = startX + hCellW + gap + (hCellW - pw * scPreview) / 2;
+      oyPrev = topPad + labelHeadH + (hCellH - ph * scPreview) / 2;
+      origBadgeX = startX + hCellW / 2;
+      origBadgeY = topPad;
+      prevBadgeX = startX + hCellW + gap + hCellW / 2;
+      prevBadgeY = topPad;
+    } else {
+      const topHalfY = topPad;
+      const botHalfY = topPad + (availH + gap) / 2;
+      oxOrig = startX + (vCellW - sw * scOrig) / 2;
+      oyOrig = topHalfY + labelHeadH + (vCellH - sh * scOrig) / 2;
+      oxPrev = startX + (vCellW - pw * scPreview) / 2;
+      oyPrev = botHalfY + labelHeadH + (vCellH - ph * scPreview) / 2;
+      origBadgeX = logicalW / 2;
+      origBadgeY = topHalfY;
+      prevBadgeX = logicalW / 2;
+      prevBadgeY = botHalfY;
+    }
+
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
+    targetCtx.drawImage(sourceCanvas, oxOrig, oyOrig, sw * scOrig, sh * scOrig);
+    targetCtx.strokeStyle = isDarkBg ? 'rgba(148, 163, 184, 0.25)' : 'rgba(15, 23, 42, 0.16)';
+    targetCtx.lineWidth = Math.max(1, uiScale);
+    targetCtx.strokeRect(oxOrig, oyOrig, sw * scOrig, sh * scOrig);
+    targetCtx.restore();
+
+    drawPreviewBadge(targetCtx, 'ORIGINAL', origBadgeX, origBadgeY, uiScale, isDarkBg, false);
+    drawPreviewBadge(targetCtx, 'VISTA PREVIA FINAL', prevBadgeX, prevBadgeY, uiScale, isDarkBg, true);
+
+    drawExtractedFinalPreview(
+      targetCtx,
+      oxPrev,
+      oyPrev,
+      scPreview,
+      pw * scPreview,
+      ph * scPreview,
+      uiScale,
+      extraction,
+      renderMode,
+      colorPref,
+      canvasBg,
+      fillAlpha,
+      strokeW,
+    );
+
+    targetCtx.restore();
+    return { pw, ph, sc: scPreview, ox: oxPrev, oy: oyPrev, logicalW, logicalH };
+  }
 
   let maskLayout: MaskViewLayout | null = null;
   if (extraction) {
@@ -1092,7 +1353,7 @@ export function renderSourcePreviewTab(
     };
   }
 
-  if (effectiveTab === 'original' || !extraction) {
+  if (viewTab === 'original' || !extraction) {
     const sw = sourceCanvas.width;
     const sh = sourceCanvas.height;
     const sc = Math.min(availW / sw, availH / sh);
@@ -1105,48 +1366,27 @@ export function renderSourcePreviewTab(
     return maskLayout || { pw: sw, ph: sh, sc, ox, oy, logicalW, logicalH };
   }
 
-  const { pw, ph, posterCanvas } = extraction;
+  const { pw, ph } = extraction;
   const sc = Math.min(availW / pw, availH / ph);
   const ox = (logicalW - pw * sc) / 2;
   const oy = topPad + (availH - ph * sc) / 2;
   maskLayout = { pw, ph, sc, ox, oy, logicalW, logicalH };
 
-  const isDarkBg = !isLightCanvasBg(canvasBg);
-  const boxW = pw * sc;
-  const boxH = ph * sc;
-  const tileSize = Math.max(14 * uiScale, Math.min(boxW, boxH) / 16);
-
-  targetCtx.save();
-  targetCtx.beginPath();
-  targetCtx.rect(ox, oy, boxW, boxH);
-  targetCtx.clip();
-  targetCtx.fillStyle = isDarkBg ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.06)';
-  for (let gy = 0; gy < boxH; gy += tileSize) {
-    const row = Math.floor(gy / tileSize);
-    for (let gx = 0; gx < boxW; gx += tileSize) {
-      const col = Math.floor(gx / tileSize);
-      if (((row + col) & 1) === 0) {
-        targetCtx.fillRect(ox + gx, oy + gy, tileSize, tileSize);
-      }
-    }
-  }
-  targetCtx.restore();
-
-  targetCtx.save();
-  targetCtx.strokeStyle = isDarkBg ? 'rgba(148, 163, 184, 0.22)' : 'rgba(15, 23, 42, 0.18)';
-  targetCtx.lineWidth = Math.max(1, uiScale);
-  targetCtx.setLineDash([6 * uiScale, 5 * uiScale]);
-  targetCtx.strokeRect(ox, oy, boxW, boxH);
-  targetCtx.restore();
-
-  // Mostrar solo la imagen recortada (sin spoilear los trazos finales de Fourier)
-  if (posterCanvas) {
-    targetCtx.save();
-    targetCtx.imageSmoothingEnabled = true;
-    targetCtx.imageSmoothingQuality = 'high';
-    targetCtx.drawImage(posterCanvas, ox, oy, boxW, boxH);
-    targetCtx.restore();
-  }
+  drawExtractedFinalPreview(
+    targetCtx,
+    ox,
+    oy,
+    sc,
+    pw * sc,
+    ph * sc,
+    uiScale,
+    extraction,
+    renderMode,
+    colorPref,
+    canvasBg,
+    fillAlpha,
+    strokeW,
+  );
 
   targetCtx.restore();
   return maskLayout;

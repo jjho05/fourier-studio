@@ -1,30 +1,40 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { CanvasBgMode, StageTab, StudioStatusSnapshot } from '../types/fourier';
+import type { CanvasAspect, CanvasBgMode, StageTab, StudioStatusSnapshot } from '../types/fourier';
 
 interface CanvasStageProps {
   snapshot: StudioStatusSnapshot;
   canvasBg: CanvasBgMode;
   onMountCanvas: (canvas: HTMLCanvasElement | null, host: HTMLElement | null) => void;
   onViewTabChange: (tab: StageTab) => void;
+  onAspectChange: (aspect: CanvasAspect) => void;
   onCanvasClick: (clientX: number, clientY: number) => void;
   onUndoBgSeed: () => void;
   onClearBgSeeds: () => void;
   onCompareOriginalChange: (active: boolean) => void;
+  onToggleCompareOriginal: () => void;
   onOverlayTestClick: () => void;
 }
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 6.0;
 
+const ASPECT_OPTIONS: ReadonlyArray<{ id: CanvasAspect; label: string; title: string }> = [
+  { id: '9:16', label: '9:16', title: 'Vertical (1080×1920)' },
+  { id: '1:1', label: '1:1', title: 'Cuadrado (1080×1080)' },
+  { id: '16:9', label: '16:9', title: 'Horizontal (1920×1080)' },
+];
+
 export const CanvasStage: React.FC<CanvasStageProps> = ({
   snapshot,
   canvasBg,
   onMountCanvas,
   onViewTabChange,
+  onAspectChange,
   onCanvasClick,
   onUndoBgSeed,
   onClearBgSeeds,
   onCompareOriginalChange,
+  onToggleCompareOriginal,
   onOverlayTestClick,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -33,6 +43,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [showOriginPip, setShowOriginPip] = useState(true);
 
   const dragStateRef = useRef<{
     active: boolean;
@@ -105,10 +116,26 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const isBusy = snapshot.isGenerating || snapshot.isRecording;
   const showMaskTools = snapshot.hasImage && snapshot.activeViewTab === 'mask' && !isBusy;
   const isLightWorkspace = canvasBg === '#ffffff' || canvasBg === '#f4f6fa';
+  const showOriginCornerPip =
+    snapshot.hasImage &&
+    snapshot.hasGenerated &&
+    snapshot.activeViewTab === 'simulation' &&
+    Boolean(snapshot.sourceThumbUrl);
+  const frameAspect =
+    snapshot.canvasAspect === '16:9'
+      ? { w: 16, h: 9 }
+      : snapshot.canvasAspect === '1:1'
+        ? { w: 1, h: 1 }
+        : { w: 9, h: 16 };
 
   const handleViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button') || target.closest('.mask-tools-pill') || target.closest('.workspace-zoom-hud')) {
+    if (
+      target.closest('button') ||
+      target.closest('.mask-tools-pill') ||
+      target.closest('.workspace-zoom-hud') ||
+      target.closest('.workspace-origin-pip')
+    ) {
       return;
     }
     if (e.button !== 0 && e.button !== 1) return;
@@ -179,7 +206,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           <div className="macos-seg" role="tablist" aria-label="Vistas del área de trabajo">
             {[
               { id: 'original', label: 'Original' },
-              { id: 'mask', label: 'Recorte' },
+              { id: 'mask', label: 'Vista previa' },
               { id: 'simulation', label: 'Simulación' },
             ].map((tab) => {
               const tabDisabled =
@@ -206,6 +233,38 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               );
             })}
           </div>
+
+          <div className="macos-seg" role="group" aria-label="Formato de video y lienzo">
+            {ASPECT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={isBusy}
+                title={opt.title}
+                aria-pressed={snapshot.canvasAspect === opt.id}
+                className={`macos-seg-btn aspect-btn ${snapshot.canvasAspect === opt.id ? 'is-active' : ''}`}
+                onClick={() => onAspectChange(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {snapshot.hasImage && snapshot.activeViewTab !== 'simulation' && (
+            <button
+              id="btnCompareSplit"
+              type="button"
+              disabled={isBusy}
+              aria-pressed={snapshot.compareOriginal}
+              title="Comparar lado a lado la imagen original contra la vista previa recortada"
+              className={`macos-btn macos-btn-xs compare-toggle-btn ${
+                snapshot.compareOriginal ? 'is-active' : ''
+              }`}
+              onClick={onToggleCompareOriginal}
+            >
+              {snapshot.compareOriginal ? 'Comparando ✓' : 'Comparar'}
+            </button>
+          )}
         </div>
 
         <div className="stage-stats-row">
@@ -236,8 +295,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           id="canvasFrame"
           className="canvas-frame workspace-artboard"
           style={{
-            '--frame-w': 16,
-            '--frame-h': 9,
+            '--frame-w': frameAspect.w,
+            '--frame-h': frameAspect.h,
             transform: `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom.toFixed(4)})`,
           } as React.CSSProperties}
         >
@@ -302,18 +361,44 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               <button
                 id="btnPeekOriginal"
                 type="button"
-                className="macos-btn macos-btn-xs"
+                className={`macos-btn macos-btn-xs ${snapshot.compareOriginal ? 'is-active' : ''}`}
+                onClick={onToggleCompareOriginal}
                 onPointerDown={(e) => {
-                  e.preventDefault();
-                  onCompareOriginalChange(true);
+                  if (e.shiftKey) {
+                    e.preventDefault();
+                    onCompareOriginalChange(true);
+                  }
                 }}
-                onPointerUp={() => onCompareOriginalChange(false)}
-                onPointerLeave={() => onCompareOriginalChange(false)}
-                onPointerCancel={() => onCompareOriginalChange(false)}
               >
-                Ver original
+                {snapshot.compareOriginal ? 'Vista individual' : 'Comparar lado a lado'}
               </button>
             </div>
+          </div>
+        )}
+
+        {showOriginCornerPip && (
+          <div className={`workspace-origin-pip ${showOriginPip ? '' : 'is-collapsed'}`}>
+            <div className="origin-pip-head">
+              <span className="origin-pip-label">Original</span>
+              <button
+                type="button"
+                className="origin-pip-toggle"
+                title={showOriginPip ? 'Minimizar miniatura' : 'Mostrar imagen original'}
+                aria-label={showOriginPip ? 'Minimizar miniatura' : 'Mostrar imagen original'}
+                onClick={() => setShowOriginPip((v) => !v)}
+              >
+                {showOriginPip ? '−' : '+'}
+              </button>
+            </div>
+            {showOriginPip && (
+              <div className="origin-pip-frame">
+                <img
+                  src={snapshot.sourceThumbUrl}
+                  alt={`Original: ${snapshot.imageName}`}
+                  draggable={false}
+                />
+              </div>
+            )}
           </div>
         )}
 

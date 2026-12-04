@@ -896,6 +896,27 @@ export function extractUniversalPolylines(
   const nms = new Float32Array(w * h);
 
   if (!isSilhouetteOnly) {
+    // Gradiente perceptual (Luminancia Y + Crominancia Cb/Cr) para rescatar trazos principales
+    // sin que la saturación extrema de un solo canal RGB genere falsos bordes dobles o ruido.
+    const lum = new Float32Array(w * h);
+    const cb = new Float32Array(w * h);
+    const cr = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const i4 = i * 4;
+      const r = sm[i4];
+      const g = sm[i4 + 1];
+      const b = sm[i4 + 2];
+      lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      cb[i] = -0.1687 * r - 0.3313 * g + 0.5 * b;
+      cr[i] = 0.5 * r - 0.4187 * g - 0.0813 * b;
+    }
+
+    const planes = [
+      { buf: lum, weight: 1.0 },
+      { buf: cb, weight: 0.65 },
+      { buf: cr, weight: 0.65 },
+    ];
+
     for (let y = 1; y < h - 1; y++) {
       for (let x = 1; x < w - 1; x++) {
         const idx = y * w + x;
@@ -906,18 +927,20 @@ export function extractUniversalPolylines(
         let bestGy = 0;
         let sumGradSq = 0;
 
-        for (let ch = 0; ch < 3; ch++) {
-          const i00 = ((y - 1) * w + (x - 1)) * 4 + ch;
-          const i01 = ((y - 1) * w + x) * 4 + ch;
-          const i02 = ((y - 1) * w + (x + 1)) * 4 + ch;
-          const i10 = (y * w + (x - 1)) * 4 + ch;
-          const i12 = (y * w + (x + 1)) * 4 + ch;
-          const i20 = ((y + 1) * w + (x - 1)) * 4 + ch;
-          const i21 = ((y + 1) * w + x) * 4 + ch;
-          const i22 = ((y + 1) * w + (x + 1)) * 4 + ch;
+        for (let p = 0; p < planes.length; p++) {
+          const buf = planes[p].buf;
+          const wt = planes[p].weight;
+          const i00 = (y - 1) * w + (x - 1);
+          const i01 = (y - 1) * w + x;
+          const i02 = (y - 1) * w + (x + 1);
+          const i10 = y * w + (x - 1);
+          const i12 = y * w + (x + 1);
+          const i20 = (y + 1) * w + (x - 1);
+          const i21 = (y + 1) * w + x;
+          const i22 = (y + 1) * w + (x + 1);
 
-          const gx = -sm[i00] + sm[i02] - 2 * sm[i10] + 2 * sm[i12] - sm[i20] + sm[i22];
-          const gy = -sm[i00] - 2 * sm[i01] - sm[i02] + sm[i20] + 2 * sm[i21] + sm[i22];
+          const gx = (-buf[i00] + buf[i02] - 2 * buf[i10] + 2 * buf[i12] - buf[i20] + buf[i22]) * wt;
+          const gy = (-buf[i00] - 2 * buf[i01] - buf[i02] + buf[i20] + 2 * buf[i21] + buf[i22]) * wt;
           const g2 = gx * gx + gy * gy;
           sumGradSq += g2;
           if (g2 > bestGrad) {
@@ -963,9 +986,45 @@ export function extractUniversalPolylines(
     }
   }
 
+  // Umbral adaptativo por percentil de gradientes en primer plano para rescatar
+  // trazos principales tanto en imágenes saturadas/texturizadas como en imágenes suaves.
+  let adaptiveThresh = 0;
+  if (!isSilhouetteOnly) {
+    const histBins = 256;
+    const hist = new Int32Array(histBins);
+    let nmsCount = 0;
+    let maxNms = 1;
+    for (let i = 0; i < w * h; i++) {
+      if (nms[i] > maxNms) maxNms = nms[i];
+    }
+    const scaleBin = (histBins - 1) / Math.max(1, maxNms);
+    for (let i = 0; i < w * h; i++) {
+      const v = nms[i];
+      if (v > 8 && fgMask[i]) {
+        const b = Math.min(histBins - 1, Math.floor(v * scaleBin));
+        hist[b]++;
+        nmsCount++;
+      }
+    }
+    if (nmsCount > 32) {
+      // detailLevel 0 -> percentil 90 (solo trazos muy fuertes); detailLevel 100 -> percentil 42
+      const targetPct = Math.max(0.42, Math.min(0.92, 0.92 - (detailLevel / 100) * 0.5));
+      const targetRank = Math.floor(nmsCount * targetPct);
+      let acc = 0;
+      for (let b = 0; b < histBins; b++) {
+        acc += hist[b];
+        if (acc >= targetRank) {
+          adaptiveThresh = b / scaleBin;
+          break;
+        }
+      }
+    }
+  }
+
   const edgeMap = new Uint8Array(w * h);
-  const highThresh = Math.max(24, (112 - detailLevel) * 1.9);
-  const lowThresh = highThresh * 0.45;
+  const baseThresh = Math.max(20, (110 - detailLevel) * 1.45);
+  const highThresh = adaptiveThresh > 0 ? Math.max(20, baseThresh * 0.45 + adaptiveThresh * 0.55) : baseThresh;
+  const lowThresh = highThresh * 0.42;
 
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
@@ -1089,18 +1148,26 @@ export function extractUniversalPolylines(
       let nextX = -1;
       let nextY = -1;
       let nextDir = 0;
+      let bestScore = -1;
       const offsets = [0, 1, 7, 2, 6, 3, 5, 4];
+      const angWeights = [1.0, 0.9, 0.9, 0.72, 0.72, 0.52, 0.52, 0.35];
       for (let s = 0; s < 8; s++) {
         const d = (lastDir + offsets[s]) % 8;
         const nx = cx + dirs[d][0];
         const ny = cy + dirs[d][1];
         if (nx < 1 || nx >= w - 1 || ny < 1 || ny >= h - 1) continue;
         const nIdx = ny * w + nx;
-        if (edgeMap[nIdx] && !visitedId[nIdx]) {
-          nextX = nx;
-          nextY = ny;
-          nextDir = d;
-          break;
+        const ek = edgeMap[nIdx];
+        if (ek && !visitedId[nIdx]) {
+          // Priorizar bordes de silueta/región (ek===1) y gradientes fuertes alineados a la trayectoria
+          const strength = ek === 1 ? Math.max(highThresh * 1.4, nms[nIdx] + 40) : Math.max(12, nms[nIdx]);
+          const score = strength * angWeights[s];
+          if (score > bestScore) {
+            bestScore = score;
+            nextX = nx;
+            nextY = ny;
+            nextDir = d;
+          }
         }
       }
 
@@ -1217,7 +1284,7 @@ export function extractUniversalPolylines(
 
       if (pts.length >= acceptMin) {
         const smoothed = smoothPolylineCurve(pts, smoothStrength > 35 ? 2 : 1);
-        const simplified = rdpSimplify(smoothed, 0.55);
+        const simplified = rdpSimplify(smoothed, 0.36);
 
         let sr = 0;
         let sg = 0;
@@ -1278,6 +1345,55 @@ export function extractUniversalPolylines(
         });
       }
     }
+  }
+
+  // Incluir todos los contornos cerrados (siluetas externas + huecos internos como letras A/O/R)
+  // provenientes de shapeData.filledShapes para que el modo Solo Trazos calque cada elemento.
+  if (!isSilhouetteOnly && shapeData && shapeData.filledShapes.length > 0) {
+    for (let s = 0; s < shapeData.filledShapes.length; s++) {
+      const sh = shapeData.filledShapes[s];
+      const loops: Point2D[][] = [];
+      if (sh.outerLoop && sh.outerLoop.length >= 3) {
+        loops.push(sh.outerLoop);
+      }
+      if (sh.holes) {
+        for (let hIdx = 0; hIdx < sh.holes.length; hIdx++) {
+          if (sh.holes[hIdx] && sh.holes[hIdx].length >= 3) {
+            loops.push(sh.holes[hIdx]);
+          }
+        }
+      }
+      for (let l = 0; l < loops.length; l++) {
+        const rawLoop = loops[l];
+        const closedPts = rawLoop.map((p) => ({ x: p.x, y: p.y }));
+        const first = closedPts[0];
+        const last = closedPts[closedPts.length - 1];
+        if (Math.hypot(first.x - last.x, first.y - last.y) > 0.5) {
+          closedPts.push({ x: first.x, y: first.y });
+        }
+        const lum = 0.299 * sh.rgb[0] + 0.587 * sh.rgb[1] + 0.114 * sh.rgb[2];
+        polylines.push({
+          pts: closedPts,
+          kind: 1,
+          imgColor: sh.fillColor,
+          localLum: lum,
+          fgMeanLum: lum,
+          bgFrac: l === 0 ? 0.35 : 0.15,
+        });
+      }
+    }
+  }
+
+  // Si la imagen está saturada y generó exceso de micro-trazos, conservar siempre los contornos de silueta (kind===1)
+  // y los trazos internos más largos/prominentes para que Fourier calque la estructura principal sin ruido.
+  const maxPolylines = Math.max(240, Math.round(240 + detailLevel * 4.5));
+  if (polylines.length > maxPolylines) {
+    polylines.sort((a, b) => {
+      const sa = a.pts.length * (a.kind === 1 ? 3.5 : 1.0);
+      const sb = b.pts.length * (b.kind === 1 ? 3.5 : 1.0);
+      return sb - sa;
+    });
+    return polylines.slice(0, maxPolylines);
   }
 
   return polylines;

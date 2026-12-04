@@ -16,7 +16,7 @@ import type {
 const INITIAL_CONFIG: StudioConfig = {
   bgMode: 'auto',
   bgTol: 36,
-  renderMode: 'tiktok_exact',
+  renderMode: 'vectors_only',
   strokeColorPref: 'auto',
   strokeCustomHex: '#22d3ee',
   canvasBg: '#000000',
@@ -295,6 +295,7 @@ export const App: React.FC = () => {
       <main className="stage-column">
         <CanvasStage
           snapshot={snapshot}
+          canvasBg={config.canvasBg}
           onMountCanvas={handleMountCanvas}
           onAspectChange={(aspect) => engine.setAspect(aspect)}
           onViewTabChange={(t: StageTab) => engine.setViewTab(t)}

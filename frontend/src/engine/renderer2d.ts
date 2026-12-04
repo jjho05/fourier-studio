@@ -442,39 +442,33 @@ interface BannerPalette {
   fg: string;
   muted: string;
   accent: string;
-  accentBg: string;
-  accentBorder: string;
-  cardFill: string;
-  cardBorder: string;
-  divider: string;
+  pillBg: string;
+  pillBorder: string;
+  trackBg: string;
 }
 
 function getBannerPalette(isLightBg: boolean): BannerPalette {
   if (isLightBg) {
     return {
-      fg: '#0f172a',
-      muted: '#475569',
-      accent: '#0284c7',
-      accentBg: 'rgba(2, 132, 199, 0.11)',
-      accentBorder: 'rgba(2, 132, 199, 0.34)',
-      cardFill: 'rgba(248, 250, 252, 0.90)',
-      cardBorder: 'rgba(15, 23, 42, 0.14)',
-      divider: 'rgba(15, 23, 42, 0.10)',
+      fg: '#1d1d1f',
+      muted: '#6e6e73',
+      accent: '#007aff',
+      pillBg: 'rgba(255, 255, 255, 0.84)',
+      pillBorder: 'rgba(0, 0, 0, 0.08)',
+      trackBg: 'rgba(0, 0, 0, 0.09)',
     };
   }
   return {
-    fg: '#f8fafc',
-    muted: '#94a3b8',
-    accent: '#38bdf8',
-    accentBg: 'rgba(56, 189, 248, 0.15)',
-    accentBorder: 'rgba(56, 189, 248, 0.42)',
-    cardFill: 'rgba(10, 14, 24, 0.84)',
-    cardBorder: 'rgba(148, 163, 184, 0.22)',
-    divider: 'rgba(148, 163, 184, 0.18)',
+    fg: '#f5f5f7',
+    muted: '#98989d',
+    accent: '#0a84ff',
+    pillBg: 'rgba(22, 22, 26, 0.76)',
+    pillBorder: 'rgba(255, 255, 255, 0.09)',
+    trackBg: 'rgba(255, 255, 255, 0.12)',
   };
 }
 
-function drawHeroFourierEquation(
+function drawCleanFourierEquation(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -482,222 +476,109 @@ function drawHeroFourierEquation(
   maxWidth: number,
   telemetry: FigureFormulaTelemetry,
   pal: BannerPalette,
-): void {
-  const mainFont = `italic ${Math.round(50 * s)}px "Times New Roman", Georgia, serif`;
-  const sigmaFont = `500 ${Math.round(58 * s)}px "Times New Roman", Georgia, serif`;
-  const subFont = `italic ${Math.round(29 * s)}px "Times New Roman", Georgia, serif`;
-  const supFont = `italic ${Math.round(27 * s)}px "Times New Roman", Georgia, serif`;
-  const supSubFont = `italic ${Math.round(18 * s)}px "Times New Roman", Georgia, serif`;
-  const limFont = `700 ${Math.round(18 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-  const tagFont = `600 ${Math.round(20 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+): number {
+  const serifItalic = `italic ${Math.round(40 * s)}px Georgia, "Times New Roman", serif`;
+  const serifRegular = `400 ${Math.round(40 * s)}px Georgia, "Times New Roman", serif`;
+  const sigmaFont = `400 ${Math.round(46 * s)}px Georgia, "Times New Roman", serif`;
+  const subFont = `italic ${Math.round(23 * s)}px Georgia, "Times New Roman", serif`;
+  const supFont = `italic ${Math.round(23 * s)}px Georgia, "Times New Roman", serif`;
+  const limFont = `500 ${Math.round(15.5 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
 
-  const lhsPre = telemetry.armCount > 1 ? 'z' : 'z(t) = c';
-  const lhsSub = telemetry.armCount > 1 ? 'm' : '0';
-  const lhsMid = telemetry.armCount > 1 ? '(t) = c' : '';
-  const lhsZero = telemetry.armCount > 1 ? '0' : '';
-  const lhsPlus = ' + ';
+  const M = telemetry.maxAbsK > 0 ? telemetry.maxAbsK.toLocaleString() : 'N';
+  const topLim = `+${M}`;
+  const botLim = `k = −${M}`;
 
-  const topLim = `K=${telemetry.totalAc.toLocaleString()}`;
-  const botLim = telemetry.maxAbsK > 0 ? `|k|≤${telemetry.maxAbsK.toLocaleString()}` : 'k∈ℤ';
-  const armTag = telemetry.armCount > 1 ? `  [m=1..${telemetry.armCount}]` : '';
-
-  ctx.font = mainFont;
-  const lhsPreW = ctx.measureText(lhsPre).width;
-  const lhsMidW = lhsMid ? ctx.measureText(lhsMid).width : 0;
-  const lhsPlusW = ctx.measureText(lhsPlus).width;
-  const cW = ctx.measureText(' c').width;
-  const dotEW = ctx.measureText('·e').width;
-
-  ctx.font = subFont;
-  const lhsSubW = ctx.measureText(lhsSub).width;
-  const lhsZeroW = lhsZero ? ctx.measureText(lhsZero).width : 0;
-  const subKW = ctx.measureText('k').width;
-
-  ctx.font = supFont;
-  const supPart1W = ctx.measureText('i k ω').width;
-  const supPart2W = ctx.measureText(' t').width;
-  ctx.font = supSubFont;
-  const supZeroW = ctx.measureText('0').width;
-  const supW = supPart1W + supZeroW + supPart2W;
+  ctx.font = serifItalic;
+  const wZ = ctx.measureText('z').width;
+  ctx.font = serifRegular;
+  const wOpen = ctx.measureText('(').width;
+  ctx.font = serifItalic;
+  const wT = ctx.measureText('t').width;
+  ctx.font = serifRegular;
+  const wEq = ctx.measureText(') = ').width;
 
   ctx.font = sigmaFont;
-  const sigmaGlyphW = ctx.measureText('∑').width;
-
+  const wSigmaGlyph = ctx.measureText('∑').width;
   ctx.font = limFont;
-  const topLimW = ctx.measureText(topLim).width;
-  const botLimW = ctx.measureText(botLim).width;
-  const sigmaColW = Math.max(sigmaGlyphW, topLimW, botLimW) + 12 * s;
+  const wTopLim = ctx.measureText(topLim).width;
+  const wBotLim = ctx.measureText(botLim).width;
+  const wSigmaCol = Math.max(wSigmaGlyph, wTopLim, wBotLim) + 14 * s;
 
-  ctx.font = tagFont;
-  const tagW = armTag ? ctx.measureText(armTag).width : 0;
+  ctx.font = serifItalic;
+  const wC = ctx.measureText(' c').width;
+  ctx.font = subFont;
+  const wSubK = ctx.measureText('k').width;
+  ctx.font = serifItalic;
+  const wE = ctx.measureText(' e').width;
+  ctx.font = supFont;
+  const wSup = ctx.measureText('i k t').width;
 
-  const lhsTotalW = lhsPreW + lhsSubW + lhsMidW + lhsZeroW + lhsPlusW;
-  const totalW = lhsTotalW + sigmaColW + cW + subKW + dotEW + supW + tagW;
+  const totalW = wZ + wOpen + wT + wEq + wSigmaCol + wC + wSubK + wE + wSup + 4 * s;
   const fit = Math.min(1, maxWidth / Math.max(1, totalW));
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(fit, fit);
   ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
 
   let x = -totalW / 2;
 
-  ctx.textAlign = 'left';
   ctx.fillStyle = pal.fg;
-  ctx.font = mainFont;
-  ctx.fillText(lhsPre, x, 0);
-  x += lhsPreW;
+  ctx.font = serifItalic;
+  ctx.fillText('z', x, 0);
+  x += wZ;
 
-  ctx.font = subFont;
-  ctx.fillText(lhsSub, x, 11 * s);
-  x += lhsSubW;
+  ctx.fillStyle = pal.muted;
+  ctx.font = serifRegular;
+  ctx.fillText('(', x, 0);
+  x += wOpen;
 
-  if (lhsMid) {
-    ctx.font = mainFont;
-    ctx.fillText(lhsMid, x, 0);
-    x += lhsMidW;
-  }
-  if (lhsZero) {
-    ctx.font = subFont;
-    ctx.fillText(lhsZero, x, 11 * s);
-    x += lhsZeroW;
-  }
-
-  ctx.font = mainFont;
-  ctx.fillText(lhsPlus, x, 0);
-  x += lhsPlusW;
-
-  const sigmaCx = x + sigmaColW / 2;
-  ctx.textAlign = 'center';
   ctx.fillStyle = pal.accent;
-  ctx.font = limFont;
-  ctx.fillText(topLim, sigmaCx, -44 * s);
-  ctx.fillStyle = pal.fg;
-  ctx.font = sigmaFont;
-  ctx.fillText('∑', sigmaCx, 0);
+  ctx.font = serifItalic;
+  ctx.fillText('t', x, 0);
+  x += wT;
+
+  ctx.fillStyle = pal.muted;
+  ctx.font = serifRegular;
+  ctx.fillText(') = ', x, 0);
+  x += wEq;
+
+  const sigmaCx = x + wSigmaCol / 2;
+  ctx.textAlign = 'center';
   ctx.fillStyle = pal.muted;
   ctx.font = limFont;
-  ctx.fillText(botLim, sigmaCx, 44 * s);
-  x += sigmaColW;
+  ctx.fillText(topLim, sigmaCx, -30 * s);
+  ctx.fillStyle = pal.fg;
+  ctx.font = sigmaFont;
+  ctx.fillText('∑', sigmaCx, 1 * s);
+  ctx.fillStyle = pal.muted;
+  ctx.font = limFont;
+  ctx.fillText(botLim, sigmaCx, 31 * s);
+  x += wSigmaCol;
 
   ctx.textAlign = 'left';
   ctx.fillStyle = pal.fg;
-  ctx.font = mainFont;
+  ctx.font = serifItalic;
   ctx.fillText(' c', x, 0);
-  x += cW;
+  x += wC;
 
+  ctx.fillStyle = pal.muted;
   ctx.font = subFont;
-  ctx.fillText('k', x, 11 * s);
-  x += subKW;
+  ctx.fillText('k', x + 1 * s, 9 * s);
+  x += wSubK;
 
-  ctx.font = mainFont;
-  ctx.fillText('·e', x, 0);
-  x += dotEW;
+  ctx.fillStyle = pal.fg;
+  ctx.font = serifItalic;
+  ctx.fillText(' e', x + 2 * s, 0);
+  x += wE + 2 * s;
 
   ctx.fillStyle = pal.accent;
   ctx.font = supFont;
-  ctx.fillText('i k ω', x, -18 * s);
-  x += supPart1W;
-
-  ctx.font = supSubFont;
-  ctx.fillText('0', x, -12 * s);
-  x += supZeroW;
-
-  ctx.font = supFont;
-  ctx.fillText(' t', x, -18 * s);
-  x += supPart2W;
-
-  if (armTag) {
-    ctx.fillStyle = pal.muted;
-    ctx.font = tagFont;
-    ctx.fillText(armTag, x, 2 * s);
-  }
+  ctx.fillText('i k t', x + 2 * s, -14 * s);
 
   ctx.restore();
-}
-
-function drawDominantExpansionLine(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  s: number,
-  maxWidth: number,
-  telemetry: FigureFormulaTelemetry,
-  pal: BannerPalette,
-): void {
-  const baseFont = `600 ${Math.round(24 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-  const subFont = `600 ${Math.round(16 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-  const supFont = `600 ${Math.round(15.5 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-
-  const segs: Array<{ base: string; sub?: string; sup?: string; color: string }> = [
-    { base: telemetry.armCount > 1 ? 'z' : 'z', sub: telemetry.armCount > 1 ? '1' : undefined, color: pal.muted },
-    { base: ' ≈ c', sub: '0', color: pal.muted },
-  ];
-
-  for (let i = 0; i < telemetry.dominantTerms.length; i++) {
-    const term = telemetry.dominantTerms[i];
-    const kStr = term.k === 1 ? 't' : term.k === -1 ? '-t' : `${term.k}t`;
-    const phStr =
-      Math.abs(term.phaseRad) < 0.005
-        ? ''
-        : `${term.phaseRad >= 0 ? '+' : ''}${term.phaseRad.toFixed(2)}`;
-    const exp = phStr ? `i(${kStr}${phStr})` : `i·${kStr}`;
-    segs.push({ base: ' + ', color: pal.muted });
-    segs.push({ base: `${term.normAmp.toFixed(2)}e`, sup: exp, color: pal.fg });
-  }
-
-  if (telemetry.totalAc > telemetry.dominantTerms.length) {
-    segs.push({ base: ' + …', color: pal.muted });
-  }
-
-  let totalW = 0;
-  const widths: Array<{ baseW: number; subW: number; supW: number }> = [];
-  for (let i = 0; i < segs.length; i++) {
-    const seg = segs[i];
-    ctx.font = baseFont;
-    const baseW = ctx.measureText(seg.base).width;
-    let subW = 0;
-    if (seg.sub) {
-      ctx.font = subFont;
-      subW = ctx.measureText(seg.sub).width;
-    }
-    let supW = 0;
-    if (seg.sup) {
-      ctx.font = supFont;
-      supW = ctx.measureText(seg.sup).width + 2 * s;
-    }
-    widths.push({ baseW, subW, supW });
-    totalW += baseW + subW + supW;
-  }
-
-  const fit = Math.min(1, maxWidth / Math.max(1, totalW));
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(fit, fit);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-
-  let x = -totalW / 2;
-  for (let i = 0; i < segs.length; i++) {
-    const seg = segs[i];
-    const w = widths[i];
-    ctx.fillStyle = seg.color;
-    ctx.font = baseFont;
-    ctx.fillText(seg.base, x, 0);
-    x += w.baseW;
-    if (seg.sub) {
-      ctx.font = subFont;
-      ctx.fillText(seg.sub, x, 6.5 * s);
-      x += w.subW;
-    }
-    if (seg.sup) {
-      ctx.fillStyle = pal.accent;
-      ctx.font = supFont;
-      ctx.fillText(seg.sup, x + 1 * s, -9.5 * s);
-      x += w.supW;
-    }
-  }
-  ctx.restore();
+  return totalW * fit;
 }
 
 export function drawFormulaBannerTo(
@@ -716,130 +597,125 @@ export function drawFormulaBannerTo(
   const isLightBg = isLightCanvasBg(canvasBg);
   const pal = getBannerPalette(isLightBg);
   const isTallPortrait = height / Math.max(1, width) >= 1.25;
-  const s = isTallPortrait ? width / 1080 : Math.min(width / 1080, height / 1080) * 0.74;
+  const s = isTallPortrait ? width / 1080 : Math.min(width / 1080, height / 1080) * 0.76;
 
   targetCtx.save();
   const cx = width / 2;
   const activeArms = stageInfo ? stageInfo.stage.arms : fallbackArms;
   const telemetry = buildFigureFormulaTelemetry(activeArms, 3);
-  const localProg = stageInfo ? stageInfo.localProg : 1;
-  const drawPct = Math.round(localProg * 100);
-  const tRad = (localProg * 2 * Math.PI).toFixed(2);
+  const localProg = Math.max(0, Math.min(1, stageInfo ? stageInfo.localProg : 1));
   const stageEnergy =
     stageInfo && typeof stageInfo.stage.energyPct === 'number'
       ? stageInfo.stage.energyPct
       : energyPct;
-  const energyTxt = stageEnergy > 0 ? ` · ${stageEnergy.toFixed(1)}% E` : '';
+
+  const stepText =
+    isProgressive && stageInfo
+      ? `Iteración ${stageInfo.stageIndex + 1} de ${stageInfo.stageCount}`
+      : telemetry.armCount > 1
+        ? `${telemetry.armCount} trazos simultáneos`
+        : 'Serie de Fourier';
+  const countText = `${telemetry.totalAc.toLocaleString()} epiciclos`;
+  const precisionText = stageEnergy > 0 ? `${stageEnergy.toFixed(1)}% fidelidad` : '';
+  const metaLine = [stepText, countText, precisionText].filter(Boolean).join('  ·  ');
 
   if (showFormula) {
-    const cardW = isTallPortrait
-      ? Math.min(width * 0.93, 1004)
-      : Math.min(width * 0.78, 1220);
-    const cardH = 250 * s;
-    const bx = cx - cardW / 2;
-    const by = (isTallPortrait ? 26 : 16) * s;
-    const maxInnerW = cardW - 44 * s;
+    const metaFont = `500 ${Math.round(18.5 * s)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif`;
+    targetCtx.font = metaFont;
+    const metaW = targetCtx.measureText(metaLine).width;
 
-    targetCtx.fillStyle = pal.cardFill;
-    targetCtx.strokeStyle = pal.cardBorder;
-    targetCtx.lineWidth = Math.max(1, 1.5 * s);
+    const maxCardW = isTallPortrait ? width * 0.88 : width * 0.68;
+    const cardW = Math.min(maxCardW, Math.max(metaW + 84 * s, 540 * s));
+    const cardH = 166 * s;
+    const bx = cx - cardW / 2;
+    const by = (isTallPortrait ? 28 : 18) * s;
+    const radius = 18 * s;
+
+    // Cápsula translúcida minimalista (sin divisiones internas ni bordes brillantes)
+    targetCtx.fillStyle = pal.pillBg;
+    targetCtx.strokeStyle = pal.pillBorder;
+    targetCtx.lineWidth = Math.max(1, 1 * s);
     targetCtx.beginPath();
-    if (typeof targetCtx.roundRect === 'function') targetCtx.roundRect(bx, by, cardW, cardH, 20 * s);
+    if (typeof targetCtx.roundRect === 'function') targetCtx.roundRect(bx, by, cardW, cardH, radius);
     else targetCtx.rect(bx, by, cardW, cardH);
     targetCtx.fill();
     targetCtx.stroke();
 
-    // Fila 1: Badge de etapa/parecido + métricas vivas
-    const badgeLabel =
-      isProgressive && stageInfo
-        ? stageInfo.stage.isFinal || stageInfo.stage.similarityPct === 100
-          ? `ETAPA ${stageInfo.stageIndex + 1}/${stageInfo.stageCount} · FINAL 100%`
-          : `ETAPA ${stageInfo.stageIndex + 1}/${stageInfo.stageCount} · ${stageInfo.stage.similarityPct ?? Math.round(((stageInfo.stageIndex + 1) / stageInfo.stageCount) * 100)}% PARECIDO`
-        : telemetry.armCount > 1
-          ? `SERIE MULTI-BRAZO (${telemetry.armCount})`
-          : 'SERIE DE FOURIER';
-
-    const metaLabel = `${telemetry.totalAc.toLocaleString()} epiciclos${energyTxt} · t=${tRad} (${drawPct}%)`;
-    const metaMeasure = `${telemetry.totalAc.toLocaleString()} epiciclos${energyTxt} · t=6.28 (100%)`;
-
-    const badgeFont = `700 ${Math.round(21.5 * s)}px Inter, system-ui, -apple-system, sans-serif`;
-    const metaFont = `600 ${Math.round(21.5 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-
-    targetCtx.font = badgeFont;
-    const pillPadX = 14 * s;
-    const badgeW = targetCtx.measureText(badgeLabel).width + pillPadX * 2;
-    targetCtx.font = metaFont;
-    const metaW = Math.max(
-      targetCtx.measureText(metaLabel).width,
-      targetCtx.measureText(metaMeasure).width,
-    );
-    const row1Gap = 14 * s;
-    const row1W = badgeW + row1Gap + metaW;
-    const row1Fit = Math.min(1, maxInnerW / Math.max(1, row1W));
+    // Nivel 1: Puntos de etapa + telemetría limpia en una sola línea serena
+    const headerY = by + 30 * s;
+    const dotsCount = isProgressive && stageInfo ? stageInfo.stageCount : 0;
+    const dotR = 4 * s;
+    const dotGap = 13 * s;
+    const dotsTotalW = dotsCount > 0 ? (dotsCount - 1) * dotGap + dotR * 2 + 14 * s : 0;
+    const totalHeaderW = dotsTotalW + metaW;
+    const headerScale = Math.min(1, (cardW - 44 * s) / Math.max(1, totalHeaderW));
 
     targetCtx.save();
-    targetCtx.translate(cx, by + 35 * s);
-    targetCtx.scale(row1Fit, row1Fit);
-    const r1Left = -row1W / 2;
-    const pillH = 34 * s;
+    targetCtx.translate(cx, headerY);
+    targetCtx.scale(headerScale, headerScale);
+    let hx = -totalHeaderW / 2;
 
-    targetCtx.fillStyle = pal.accentBg;
-    targetCtx.strokeStyle = pal.accentBorder;
-    targetCtx.lineWidth = Math.max(1, 1.2 * s);
-    targetCtx.beginPath();
-    if (typeof targetCtx.roundRect === 'function') {
-      targetCtx.roundRect(r1Left, -pillH / 2, badgeW, pillH, 999);
-    } else {
-      targetCtx.rect(r1Left, -pillH / 2, badgeW, pillH);
+    if (dotsCount > 0 && stageInfo) {
+      for (let d = 0; d < dotsCount; d++) {
+        const dx = hx + dotR + d * dotGap;
+        targetCtx.beginPath();
+        targetCtx.arc(dx, 0, d === stageInfo.stageIndex ? dotR * 1.18 : dotR, 0, Math.PI * 2);
+        targetCtx.fillStyle =
+          d === stageInfo.stageIndex
+            ? pal.accent
+            : d < stageInfo.stageIndex
+              ? pal.fg
+              : pal.trackBg;
+        targetCtx.fill();
+      }
+      hx += dotsTotalW;
     }
-    targetCtx.fill();
-    targetCtx.stroke();
-
-    targetCtx.textAlign = 'center';
-    targetCtx.textBaseline = 'middle';
-    targetCtx.fillStyle = pal.accent;
-    targetCtx.font = badgeFont;
-    targetCtx.fillText(badgeLabel, r1Left + badgeW / 2, 0.5 * s);
 
     targetCtx.textAlign = 'left';
+    targetCtx.textBaseline = 'middle';
     targetCtx.fillStyle = pal.muted;
     targetCtx.font = metaFont;
-    targetCtx.fillText(metaLabel, r1Left + badgeW + row1Gap, 0.5 * s);
+    targetCtx.fillText(metaLine, hx, 0.5 * s);
     targetCtx.restore();
 
-    // Fila 2: Fórmula principal con límites reales de sumatoria (K y |k|≤max)
-    drawHeroFourierEquation(targetCtx, cx, by + 118 * s, s, maxInnerW, telemetry, pal);
+    // Nivel 2: Ecuación limpia y protagonista
+    drawCleanFourierEquation(targetCtx, cx, by + 102 * s, s, cardW - 52 * s, telemetry, pal);
 
-    // Divisor sutil entre ecuación general y términos reales de la figura
-    targetCtx.strokeStyle = pal.divider;
-    targetCtx.lineWidth = Math.max(1, 1 * s);
+    // Nivel 3: Barra minimalista de progreso del ciclo t ∈ [0, 2π]
+    const barMarginX = 28 * s;
+    const barW = cardW - barMarginX * 2;
+    const barH = Math.max(2, 3 * s);
+    const barX = bx + barMarginX;
+    const barY = by + cardH - 14 * s;
+
+    targetCtx.fillStyle = pal.trackBg;
     targetCtx.beginPath();
-    targetCtx.moveTo(bx + 24 * s, by + 188 * s);
-    targetCtx.lineTo(bx + cardW - 24 * s, by + 188 * s);
-    targetCtx.stroke();
+    if (typeof targetCtx.roundRect === 'function') targetCtx.roundRect(barX, barY, barW, barH, 999);
+    else targetCtx.rect(barX, barY, barW, barH);
+    targetCtx.fill();
 
-    // Fila 3: Términos dominantes reales calculados para esta figura específica
-    drawDominantExpansionLine(targetCtx, cx, by + 219 * s, s, maxInnerW, telemetry, pal);
+    if (localProg > 0.002) {
+      targetCtx.fillStyle = pal.accent;
+      targetCtx.beginPath();
+      if (typeof targetCtx.roundRect === 'function') {
+        targetCtx.roundRect(barX, barY, Math.max(barH, barW * localProg), barH, 999);
+      } else {
+        targetCtx.rect(barX, barY, Math.max(barH, barW * localProg), barH);
+      }
+      targetCtx.fill();
+    }
   } else if (isProgressive && stageInfo) {
-    const badgeText = `Etapa ${stageInfo.stageIndex + 1}/${stageInfo.stageCount} · ${stageInfo.stage.label} · Trazo ${drawPct}%`;
-    const badgeMeasure = `Etapa ${stageInfo.stageIndex + 1}/${stageInfo.stageCount} · ${stageInfo.stage.label} · Trazo 100%`;
-    const badgeFont = `700 ${Math.round(24 * s)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
-    targetCtx.font = badgeFont;
-    const tw = Math.min(
-      width * 0.92,
-      Math.max(
-        targetCtx.measureText(badgeText).width,
-        targetCtx.measureText(badgeMeasure).width,
-      ) + 38 * s,
-    );
-    const bh = 52 * s;
+    const pillFont = `500 ${Math.round(20 * s)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif`;
+    targetCtx.font = pillFont;
+    const tw = Math.min(width * 0.86, targetCtx.measureText(metaLine).width + 44 * s);
+    const bh = 46 * s;
     const bx = cx - tw / 2;
-    const cyPill = (isTallPortrait ? 52 : 42) * s;
+    const cyPill = (isTallPortrait ? 44 : 34) * s;
     const by = cyPill - bh / 2;
 
-    targetCtx.fillStyle = pal.cardFill;
-    targetCtx.strokeStyle = pal.cardBorder;
-    targetCtx.lineWidth = Math.max(1, 1.3 * s);
+    targetCtx.fillStyle = pal.pillBg;
+    targetCtx.strokeStyle = pal.pillBorder;
+    targetCtx.lineWidth = Math.max(1, 1 * s);
     targetCtx.beginPath();
     if (typeof targetCtx.roundRect === 'function') targetCtx.roundRect(bx, by, tw, bh, 999);
     else targetCtx.rect(bx, by, tw, bh);
@@ -849,7 +725,7 @@ export function drawFormulaBannerTo(
     targetCtx.textAlign = 'center';
     targetCtx.textBaseline = 'middle';
     targetCtx.fillStyle = pal.fg;
-    targetCtx.fillText(badgeText, cx, cyPill + 0.5 * s, tw - 24 * s);
+    targetCtx.fillText(metaLine, cx, cyPill + 0.5 * s, tw - 24 * s);
   }
   targetCtx.restore();
 }

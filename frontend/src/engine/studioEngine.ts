@@ -276,7 +276,7 @@ export class FourierStudioEngine {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const scaleX = (hostW * dpr) / this.logicalWidth;
     const scaleY = (hostH * dpr) / this.logicalHeight;
-    const nextScale = Math.max(0.28, Math.min(1.0, Math.min(scaleX, scaleY)));
+    const nextScale = Math.max(0.55, Math.min(1.4, Math.min(scaleX, scaleY) * 1.25));
 
     const bufW = Math.max(160, Math.round(this.logicalWidth * nextScale));
     const bufH = Math.max(240, Math.round(this.logicalHeight * nextScale));

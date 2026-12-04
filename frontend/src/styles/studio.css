@@ -2350,17 +2350,24 @@ input[type='range'] {
   will-change: transform;
 }
 
-.workspace-empty-state,
-.workspace-loading-state {
+.workspace-empty-state {
   background: rgba(0, 0, 0, 0.46);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;
 }
 
-.workspace-canvas-area.is-light-ws .workspace-empty-state,
-.workspace-canvas-area.is-light-ws .workspace-loading-state {
+.workspace-loading-state {
+  background: #000000;
+  pointer-events: auto;
+}
+
+.workspace-canvas-area.is-light-ws .workspace-empty-state {
   background: rgba(244, 246, 250, 0.72);
+}
+
+.workspace-canvas-area.is-light-ws .workspace-loading-state {
+  background: #f4f6fa;
 }
 
 .workspace-empty-state .overlay-title,

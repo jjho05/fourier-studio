@@ -100,7 +100,7 @@ export class FourierStudioEngine {
   private lastLayout: StageLayout | null = null;
   private lastMaskViewLayout: MaskViewLayout | null = null;
 
-  private activeViewTab: StageTab = 'mask';
+  private activeViewTab: StageTab = 'original';
   private compareOriginal = false;
   private hasGenerated = false;
   private hasExportedCurrent = false;
@@ -321,7 +321,7 @@ export class FourierStudioEngine {
       const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
       this.lastFrameTime = now;
 
-      if (!this.source) {
+      if (!this.source || this.isGenerating) {
         this.liveAudio.silence();
         this.drawIdleCanvas();
         this.rafId = requestAnimationFrame(tick);
@@ -451,7 +451,7 @@ export class FourierStudioEngine {
   }
 
   private renderCurrentFrameImmediate(): void {
-    if (!this.source) {
+    if (!this.source || this.isGenerating) {
       this.drawIdleCanvas();
       return;
     }
@@ -669,9 +669,6 @@ export class FourierStudioEngine {
     if (extractionChanged) {
       this.lastImgSignature = '';
       if (this.source) {
-        if (!this.hasGenerated && this.activeViewTab !== 'mask') {
-          this.activeViewTab = 'mask';
-        }
         void this.ensureExtractionAndMaskPreview(true);
       }
     }
@@ -757,7 +754,7 @@ export class FourierStudioEngine {
     this.hasExportedCurrent = false;
     this.needsRegenerate = true;
     this.isGenerating = false;
-    this.activeViewTab = 'mask';
+    this.activeViewTab = 'original';
     this.timelineStages = [];
     this.finalArms = [];
     this.spectrumStats = null;
@@ -797,7 +794,7 @@ export class FourierStudioEngine {
     this.hasGenerated = false;
     this.hasExportedCurrent = false;
     this.needsRegenerate = true;
-    this.activeViewTab = 'mask';
+    this.activeViewTab = 'original';
     this.timelineStages = [];
     this.finalArms = [];
     this.spectrumStats = null;
@@ -951,6 +948,14 @@ export class FourierStudioEngine {
     this.loadingMessage = this.backendHealth.cNativeLoaded
       ? 'Optimizando ruta TSP y FFT 2D en núcleo C...'
       : 'Vectorizando y calculando FFT 2D en navegador...';
+    for (const c of [this.sharpCanvas, this.linesCanvas, this.revealCanvas, this.compCanvas]) {
+      const cctx = c.getContext('2d');
+      if (cctx) {
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.clearRect(0, 0, c.width, c.height);
+      }
+    }
+    this.drawIdleCanvas();
     this.emitSnapshot();
 
     try {

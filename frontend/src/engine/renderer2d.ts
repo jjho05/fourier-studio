@@ -1032,10 +1032,10 @@ export function renderSourcePreviewTab(
   canvasBg: string,
   revealMode: string,
   showFormula: boolean,
-  renderMode: RenderMode,
-  colorPref: string,
-  fillAlpha: number,
-  strokeW: number,
+  _renderMode: RenderMode,
+  _colorPref: string,
+  _fillAlpha: number,
+  _strokeW: number,
 ): MaskViewLayout | null {
   targetCtx.save();
   targetCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1082,7 +1082,7 @@ export function renderSourcePreviewTab(
     return maskLayout || { pw: sw, ph: sh, sc, ox, oy, logicalW, logicalH };
   }
 
-  const { pw, ph, posterCanvas, filledShapes = [] } = extraction;
+  const { pw, ph, posterCanvas } = extraction;
   const sc = Math.min(availW / pw, availH / ph);
   const ox = (logicalW - pw * sc) / 2;
   const oy = topPad + (availH - ph * sc) / 2;
@@ -1116,44 +1116,15 @@ export function renderSourcePreviewTab(
   targetCtx.strokeRect(ox, oy, boxW, boxH);
   targetCtx.restore();
 
-  if (renderMode === 'tiktok_exact' && filledShapes.length > 0 && fillAlpha > 0.01) {
+  // Mostrar solo la imagen recortada (sin spoilear los trazos finales de Fourier)
+  if (posterCanvas) {
     targetCtx.save();
-    targetCtx.globalAlpha = fillAlpha;
-    for (let s = 0; s < filledShapes.length; s++) {
-      const sh = filledShapes[s];
-      if (!sh.outerLoop || sh.outerLoop.length < 3) continue;
-      targetCtx.beginPath();
-      targetCtx.moveTo(sh.outerLoop[0].x * sc + ox, sh.outerLoop[0].y * sc + oy);
-      for (let k = 1; k < sh.outerLoop.length; k++) {
-        targetCtx.lineTo(sh.outerLoop[k].x * sc + ox, sh.outerLoop[k].y * sc + oy);
-      }
-      targetCtx.closePath();
-      if (sh.holes) {
-        for (let h = 0; h < sh.holes.length; h++) {
-          const hole = sh.holes[h];
-          if (!hole || hole.length < 3) continue;
-          targetCtx.moveTo(hole[0].x * sc + ox, hole[0].y * sc + oy);
-          for (let k = 1; k < hole.length; k++) {
-            targetCtx.lineTo(hole[k].x * sc + ox, hole[k].y * sc + oy);
-          }
-          targetCtx.closePath();
-        }
-      }
-      targetCtx.fillStyle = sh.fillColor;
-      targetCtx.fill('evenodd');
-    }
-    targetCtx.restore();
-  } else if (renderMode === 'photo_exact' && fillAlpha > 0.01 && posterCanvas) {
-    targetCtx.save();
-    targetCtx.globalAlpha = fillAlpha;
     targetCtx.imageSmoothingEnabled = true;
     targetCtx.imageSmoothingQuality = 'high';
     targetCtx.drawImage(posterCanvas, ox, oy, boxW, boxH);
     targetCtx.restore();
   }
 
-  targetCtx.lineWidth = Math.max(0.8 * uiScale, strokeW * uiScale);
-  strokeExtractionVectorsTo(targetCtx, extraction, sc, ox, oy, colorPref, renderMode, canvasBg, fillAlpha);
   targetCtx.restore();
   return maskLayout;
 }

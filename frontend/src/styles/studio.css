@@ -1412,6 +1412,13 @@ input[type='range'] {
   width: 100%;
 }
 
+.macos-seg-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+}
+
 .macos-seg-btn {
   appearance: none;
   border: 0;
@@ -2041,8 +2048,23 @@ input[type='range'] {
   transform: scale(1.08);
 }
 
+.macos-swatch:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
 .macos-swatch.is-auto {
   background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 50%, #0f172a 100%);
+}
+
+.macos-swatch.is-none {
+  background:
+    linear-gradient(135deg, transparent 44%, #ef4444 45%, #ef4444 55%, transparent 56%),
+    rgba(120, 120, 128, 0.22);
+}
+
+.macos-swatch.is-image {
+  background: linear-gradient(135deg, #fb7185 0%, #facc15 50%, #34d399 100%);
 }
 
 .macos-custom-color {

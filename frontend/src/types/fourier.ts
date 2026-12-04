@@ -173,7 +173,7 @@ export interface StudioConfig {
   bgMode: BgMode;
   bgTol: number;
   renderMode: RenderMode;
-  strokeColorPref: string; // 'auto' | 'white' | 'cyan' | 'coral' | 'image' | '#rrggbb'
+  strokeColorPref: string; // 'auto' | 'none' | 'white' | 'cyan' | 'coral' | 'image' | '#rrggbb'
   strokeCustomHex: string;
   canvasBg: CanvasBgMode;
   traceMode: TraceMode;

@@ -9,7 +9,6 @@ import type {
   StudioConfig,
   StudioStatusSnapshot,
   ThemePreference,
-  TraceMode,
 } from '../types/fourier';
 
 interface SidebarControlsProps {
@@ -33,6 +32,18 @@ const RENDER_MODE_ITEMS: ReadonlyArray<{ id: RenderMode; label: string }> = [
   { id: 'tiktok_exact', label: 'Relleno' },
   { id: 'photo_exact', label: 'Foto HD' },
   { id: 'silhouette_only', label: 'Silueta' },
+];
+
+const STROKE_SWATCHES: ReadonlyArray<{ key: string; label: string; color?: string }> = [
+  { key: 'none', label: 'Sin contorno (solo relleno)' },
+  { key: 'auto', label: 'Automático (contraste)' },
+  { key: 'white', label: 'Blanco (#f8fafc)', color: '#f8fafc' },
+  { key: '#0b0e14', label: 'Negro (#0b0e14)', color: '#0b0e14' },
+  { key: '#4db2ff', label: 'Azul (#4db2ff)', color: '#4db2ff' },
+  { key: 'cyan', label: 'Cian (#22d3ee)', color: '#22d3ee' },
+  { key: 'coral', label: 'Coral (#fb7185)', color: '#fb7185' },
+  { key: '#facc15', label: 'Amarillo (#facc15)', color: '#facc15' },
+  { key: 'image', label: 'Color de la imagen' },
 ];
 
 function rangeFillStyle(val: number, min: number, max: number): React.CSSProperties {
@@ -80,6 +91,28 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
   const noFill = isNoFillRenderMode(config.renderMode);
   const isBusy = snapshot.isGenerating || snapshot.isRecording;
   const health = snapshot.backendHealth;
+  const isCustomStrokeHex =
+    config.strokeColorPref === 'custom' ||
+    (config.strokeColorPref.startsWith('#') &&
+      !STROKE_SWATCHES.some((s) => s.key === config.strokeColorPref));
+  const strokeHexLabel =
+    config.strokeColorPref === 'none'
+      ? noFill
+        ? 'Auto'
+        : 'Sin contorno'
+      : config.strokeColorPref === 'auto'
+        ? 'Auto'
+        : config.strokeColorPref === 'white'
+          ? '#f8fafc'
+          : config.strokeColorPref === 'cyan'
+            ? '#22d3ee'
+            : config.strokeColorPref === 'coral'
+              ? '#fb7185'
+              : config.strokeColorPref === 'image'
+                ? 'Imagen'
+                : config.strokeColorPref === 'custom'
+                  ? config.strokeCustomHex
+                  : config.strokeColorPref;
 
   const handleDrop = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
@@ -434,26 +467,136 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
             ))}
           </div>
 
-          <div className="macos-slider-group">
-            <div className="macos-slider-head">
-              <span>Grosor de línea</span>
-              <span id="valStrokeW" className="macos-val-text">
-                {(config.strokeWidth / 10).toFixed(1)} px
-              </span>
-            </div>
-            <input
-              id="rngStrokeW"
-              type="range"
-              className="macos-range"
-              style={rangeFillStyle(config.strokeWidth, 8, 45)}
-              min={8}
-              max={45}
-              step={1}
-              value={config.strokeWidth}
+          <div
+            id="selTraceMode"
+            className="macos-seg macos-seg-grid2"
+            role="tablist"
+            aria-label="Tipo de trazado y brazos"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={config.traceMode === 'single'}
               disabled={isBusy}
-              onChange={(e) => onUpdateConfig({ strokeWidth: Number(e.target.value) })}
-            />
+              className={`macos-seg-btn ${config.traceMode === 'single' ? 'is-active' : ''}`}
+              onClick={() => onUpdateConfig({ traceMode: 'single' })}
+            >
+              1 trazo (1 brazo)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={config.traceMode === 'multi'}
+              disabled={isBusy}
+              className={`macos-seg-btn ${config.traceMode === 'multi' ? 'is-active' : ''}`}
+              onClick={() => onUpdateConfig({ traceMode: 'multi' })}
+            >
+              Multibrazos
+            </button>
           </div>
+
+          {config.traceMode === 'multi' && (
+            <div id="rowMaxArms" className="macos-slider-group">
+              <div className="macos-slider-head">
+                <span>Cantidad de brazos</span>
+                <span id="valMaxArms" className="macos-val-text">{config.maxArms}</span>
+              </div>
+              <input
+                id="rngMaxArms"
+                type="range"
+                className="macos-range"
+                style={rangeFillStyle(config.maxArms, 2, 28)}
+                min={2}
+                max={28}
+                step={1}
+                value={config.maxArms}
+                disabled={isBusy}
+                onChange={(e) => onUpdateConfig({ maxArms: Number(e.target.value) })}
+              />
+            </div>
+          )}
+
+          <div className="macos-color-block">
+            <div className="macos-slider-head">
+              <span>Color del contorno</span>
+              <span id="lblStrokeHex" className="macos-val-text">{strokeHexLabel}</span>
+            </div>
+            <div id="selStrokeColor" className="macos-swatch-bar">
+              {STROKE_SWATCHES.map((sw) => {
+                const isNoneDisabled = sw.key === 'none' && noFill;
+                const isSelected =
+                  sw.key === 'auto' && noFill && config.strokeColorPref === 'none'
+                    ? true
+                    : config.strokeColorPref === sw.key;
+                return (
+                  <button
+                    key={sw.key}
+                    type="button"
+                    aria-label={sw.label}
+                    title={
+                      isNoneDisabled
+                        ? 'Sin contorno solo aplica en modos con relleno (Relleno / Foto HD)'
+                        : sw.label
+                    }
+                    disabled={isBusy || isNoneDisabled}
+                    className={`macos-swatch ${
+                      sw.key === 'none'
+                        ? 'is-none'
+                        : sw.key === 'auto'
+                          ? 'is-auto'
+                          : sw.key === 'image'
+                            ? 'is-image'
+                            : ''
+                    } ${isSelected ? 'is-selected' : ''}`}
+                    style={sw.color ? { backgroundColor: sw.color } : undefined}
+                    onClick={() => onUpdateConfig({ strokeColorPref: sw.key })}
+                  />
+                );
+              })}
+              <label
+                htmlFor="clrStrokeCustom"
+                className={`macos-custom-color ${isCustomStrokeHex ? 'is-selected' : ''}`}
+                style={isBusy ? { opacity: 0.45, pointerEvents: 'none' } : undefined}
+                title="Elegir cualquier color personalizado"
+              >
+                <input
+                  id="clrStrokeCustom"
+                  type="color"
+                  disabled={isBusy}
+                  value={config.strokeCustomHex}
+                  onChange={(e) =>
+                    onUpdateConfig({
+                      strokeColorPref: 'custom',
+                      strokeCustomHex: e.target.value,
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+
+          {!(config.strokeColorPref === 'none' && !noFill) && (
+            <div className="macos-slider-group">
+              <div className="macos-slider-head">
+                <span>Grosor de línea</span>
+                <span id="valStrokeW" className="macos-val-text">
+                  {(config.strokeWidth / 10).toFixed(1)} px
+                </span>
+              </div>
+              <input
+                id="rngStrokeW"
+                type="range"
+                className="macos-range"
+                style={rangeFillStyle(config.strokeWidth, 8, 45)}
+                min={8}
+                max={45}
+                step={1}
+                value={config.strokeWidth}
+                disabled={isBusy}
+                onChange={(e) => onUpdateConfig({ strokeWidth: Number(e.target.value) })}
+              />
+            </div>
+          )}
 
           <div className="macos-disclosure">
             <button
@@ -472,22 +615,6 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
             </button>
             {openStyleAdv && (
               <div className="macos-disclosure-content">
-                <div className="macos-prop-row">
-                  <label htmlFor="selTraceMode" className="macos-prop-label">Ruta</label>
-                  <div className="macos-select-wrap">
-                    <select
-                      id="selTraceMode"
-                      className="macos-select"
-                      disabled={isBusy}
-                      value={config.traceMode}
-                      onChange={(e) => onUpdateConfig({ traceMode: e.target.value as TraceMode })}
-                    >
-                      <option value="single">1 trazo continuo (TSP)</option>
-                      <option value="multi">Múltiples brazos</option>
-                    </select>
-                  </div>
-                </div>
-
                 <div className="macos-prop-row">
                   <label htmlFor="selRevealMode" className="macos-prop-label">Iteración</label>
                   <div className="macos-select-wrap">
@@ -634,42 +761,23 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
             </button>
             {openFourierAdv && (
               <div className="macos-disclosure-content">
-                <div className="macos-slider-group">
-                  <div className="macos-slider-head">
-                    <span>Suavizado previo</span>
-                    <span id="valSmooth" className="macos-val-text">{config.smoothLevel}%</span>
-                  </div>
-                  <input
-                    id="rngSmooth"
-                    type="range"
-                    className="macos-range"
-                    style={rangeFillStyle(config.smoothLevel, 0, 100)}
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={config.smoothLevel}
-                    disabled={isBusy}
-                    onChange={(e) => onUpdateConfig({ smoothLevel: Number(e.target.value) })}
-                  />
-                </div>
-
-                {config.traceMode === 'multi' && (
-                  <div id="rowMaxArms" className="macos-slider-group">
+                {config.smoothLevel !== undefined && (
+                  <div className="macos-slider-group">
                     <div className="macos-slider-head">
-                      <span>Máximo de brazos</span>
-                      <span id="valMaxArms" className="macos-val-text">{config.maxArms}</span>
+                      <span>Suavizado previo</span>
+                      <span id="valSmooth" className="macos-val-text">{config.smoothLevel}%</span>
                     </div>
                     <input
-                      id="rngMaxArms"
+                      id="rngSmooth"
                       type="range"
                       className="macos-range"
-                      style={rangeFillStyle(config.maxArms, 2, 28)}
-                      min={2}
-                      max={28}
+                      style={rangeFillStyle(config.smoothLevel, 0, 100)}
+                      min={0}
+                      max={100}
                       step={1}
-                      value={config.maxArms}
+                      value={config.smoothLevel}
                       disabled={isBusy}
-                      onChange={(e) => onUpdateConfig({ maxArms: Number(e.target.value) })}
+                      onChange={(e) => onUpdateConfig({ smoothLevel: Number(e.target.value) })}
                     />
                   </div>
                 )}

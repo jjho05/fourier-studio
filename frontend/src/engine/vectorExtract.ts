@@ -1348,8 +1348,9 @@ export function extractUniversalPolylines(
   }
 
   // Incluir todos los contornos cerrados (siluetas externas + huecos internos como letras A/O/R)
-  // provenientes de shapeData.filledShapes para que el modo Solo Trazos calque cada elemento.
-  if (!isSilhouetteOnly && shapeData && shapeData.filledShapes.length > 0) {
+  // provenientes de shapeData.filledShapes únicamente en modo Solo Trazos (vectors_only);
+  // en Relleno / Foto HD ya se trazan a través de shapeUnits sin duplicar el recorrido.
+  if (renderMode === 'vectors_only' && shapeData && shapeData.filledShapes.length > 0) {
     for (let s = 0; s < shapeData.filledShapes.length; s++) {
       const sh = shapeData.filledShapes[s];
       const loops: Point2D[][] = [];

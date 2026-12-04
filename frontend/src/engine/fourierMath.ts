@@ -146,6 +146,7 @@ export function resolveSegmentStrokeColor(
   canvasBg: string,
   fillAlpha = 0.95,
 ): string {
+  if (colorPref === 'none' && !isNoFillRenderMode(renderMode)) return 'none';
   if (colorPref === 'white') return '#f8fafc';
   if (colorPref === 'cyan') return '#22d3ee';
   if (colorPref === 'coral') return '#fb7185';
@@ -1367,7 +1368,7 @@ export async function computeFourierStagesAndSpectrumHybrid(
       holeRanges,
       fallbackOuter: m.fallbackOuter,
       closeStep,
-      closeProg: Math.min(0.996, closeStep / Math.max(1, cycleSteps - 1)),
+      closeProg: Math.max(0.025, Math.min(0.94, closeStep / Math.max(1, cycleSteps - 1))),
     });
   }
   finalVectorShapes.sort((a, b) => a.depth - b.depth || b.area - a.area || a.id - b.id);

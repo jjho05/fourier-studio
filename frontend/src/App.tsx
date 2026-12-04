@@ -40,7 +40,7 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
     bgMode: 'auto',
     bgTol: 36,
     renderMode: 'vectors_only',
-    strokeColorPref: 'custom',
+    strokeColorPref: 'auto',
     strokeCustomHex: isLight ? STROKE_BLUE_LIGHT : STROKE_BLUE_DARK,
     canvasBg: isLight ? '#f4f6fa' : '#000000',
     traceMode: 'single',
@@ -86,20 +86,15 @@ export const App: React.FC = () => {
     };
   }, [engine]);
 
-  // Sincronizar tema Auto / Claro / Oscuro en el panel y en el área de trabajo completa
+  // Sincronizar tema Auto / Claro / Oscuro sin pisar el color de contorno elegido por el usuario
   useEffect(() => {
     const apply = () => {
       const resolved = resolveTheme(themePref);
       document.documentElement.setAttribute('data-theme', resolved);
       const targetBg = resolved === 'light' ? '#f4f6fa' : '#000000';
-      const targetStroke = resolved === 'light' ? STROKE_BLUE_LIGHT : STROKE_BLUE_DARK;
       const cur = engine.getConfig();
-      if (cur.canvasBg !== targetBg || cur.strokeCustomHex !== targetStroke || cur.strokeColorPref !== 'custom') {
-        engine.updateConfig({
-          canvasBg: targetBg,
-          strokeColorPref: 'custom',
-          strokeCustomHex: targetStroke,
-        });
+      if (cur.canvasBg !== targetBg) {
+        engine.updateConfig({ canvasBg: targetBg });
       }
     };
     apply();

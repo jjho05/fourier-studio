@@ -356,6 +356,7 @@ function stampStageStepToTargets(
     }
 
     if (pCurr.penDown) {
+      if (pCurr.color === 'none') continue;
       let startX = pPrev.x;
       let startY = pPrev.y;
       if (!pPrev.penDown && pPrev.isBridge && bridgeStyle === 'hidden' && d > 3.5 * uiScale) {
@@ -371,6 +372,7 @@ function stampStageStepToTargets(
       linesCtx.lineTo(pCurr.x, pCurr.y);
       linesCtx.stroke();
     } else if (pCurr.isBridge && bridgeStyle !== 'hidden') {
+      if (pCurr.color === 'none') continue;
       linesCtx.save();
       linesCtx.strokeStyle = pCurr.color;
       if (bridgeStyle === 'faint') {
@@ -754,6 +756,19 @@ function appendShapeLoopSubpath(
   }
 }
 
+function traceShapePath(
+  ctx: CanvasRenderingContext2D,
+  sh: FourierStage['vectorShapes'][number],
+  armPts: ReadonlyArray<ExactPointSample> | null,
+): void {
+  ctx.beginPath();
+  appendShapeLoopSubpath(ctx, armPts, sh.outerStart, sh.outerEnd, sh.fallbackOuter);
+  for (let h = 0; h < sh.holeRanges.length; h++) {
+    const hr = sh.holeRanges[h];
+    appendShapeLoopSubpath(ctx, armPts, hr.start, hr.end, hr.fallback);
+  }
+}
+
 function drawCompletedFourierShapesTo(
   targetCtx: CanvasRenderingContext2D,
   stage: FourierStage | null,
@@ -780,19 +795,33 @@ function drawCompletedFourierShapesTo(
     let hasAny = false;
     for (let i = 0; i < vectorShapes.length; i++) {
       const sh = vectorShapes[i];
-      if (stageLocalProg < sh.closeProg) continue;
-      hasAny = true;
-      const bloomSpan = Math.min(0.024, Math.max(0.002, (0.995 - sh.closeProg) * 0.5));
-      const fade =
-        stageLocalProg >= 0.995 ? 1.0 : Math.min(1.0, Math.max(0.18, (stageLocalProg - sh.closeProg) / bloomSpan));
       const armPts = arms[sh.armIndex] ? arms[sh.armIndex].exactPoints : null;
 
-      compCtx.beginPath();
-      appendShapeLoopSubpath(compCtx, armPts, sh.outerStart, sh.outerEnd, sh.fallbackOuter);
-      for (let h = 0; h < sh.holeRanges.length; h++) {
-        const hr = sh.holeRanges[h];
-        appendShapeLoopSubpath(compCtx, armPts, hr.start, hr.end, hr.fallback);
+      if (stageLocalProg < sh.closeProg) {
+        // Ocultar regiones internas que aún no terminan de trazarse para que el padre no revele toda la foto de golpe
+        if (hasAny && sh.depth > 0) {
+          compCtx.globalCompositeOperation = 'destination-out';
+          traceShapePath(compCtx, sh, armPts);
+          compCtx.fillStyle = 'rgba(255, 255, 255, 1)';
+          compCtx.fill('evenodd');
+          compCtx.globalCompositeOperation = 'source-over';
+        }
+        continue;
       }
+
+      hasAny = true;
+      const bloomSpan = 0.055;
+      const fade = Math.min(1.0, Math.max(0.0, (stageLocalProg - sh.closeProg) / bloomSpan));
+
+      if (sh.depth > 0 && fade < 0.999) {
+        compCtx.globalCompositeOperation = 'destination-out';
+        traceShapePath(compCtx, sh, armPts);
+        compCtx.fillStyle = 'rgba(255, 255, 255, 1)';
+        compCtx.fill('evenodd');
+        compCtx.globalCompositeOperation = 'source-over';
+      }
+
+      traceShapePath(compCtx, sh, armPts);
       compCtx.fillStyle = `rgba(255, 255, 255, ${fade.toFixed(3)})`;
       compCtx.fill('evenodd');
     }
@@ -819,17 +848,11 @@ function drawCompletedFourierShapesTo(
   for (let i = 0; i < vectorShapes.length; i++) {
     const sh = vectorShapes[i];
     if (stageLocalProg < sh.closeProg) continue;
-    const bloomSpan = Math.min(0.024, Math.max(0.002, (0.995 - sh.closeProg) * 0.5));
-    const fade =
-      stageLocalProg >= 0.995 ? 1.0 : Math.min(1.0, Math.max(0.18, (stageLocalProg - sh.closeProg) / bloomSpan));
+    const bloomSpan = 0.055;
+    const fade = Math.min(1.0, Math.max(0.0, (stageLocalProg - sh.closeProg) / bloomSpan));
     const armPts = arms[sh.armIndex] ? arms[sh.armIndex].exactPoints : null;
 
-    targetCtx.beginPath();
-    appendShapeLoopSubpath(targetCtx, armPts, sh.outerStart, sh.outerEnd, sh.fallbackOuter);
-    for (let h = 0; h < sh.holeRanges.length; h++) {
-      const hr = sh.holeRanges[h];
-      appendShapeLoopSubpath(targetCtx, armPts, hr.start, hr.end, hr.fallback);
-    }
+    traceShapePath(targetCtx, sh, armPts);
     targetCtx.globalAlpha = fillAlpha * fade;
     targetCtx.fillStyle = sh.fillColor;
     targetCtx.fill('evenodd');

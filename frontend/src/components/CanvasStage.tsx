@@ -1,41 +1,30 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { CanvasAspect, CanvasBgMode, StageTab, StudioStatusSnapshot } from '../types/fourier';
+import type { CanvasBgMode, StageTab, StudioStatusSnapshot } from '../types/fourier';
 
 interface CanvasStageProps {
   snapshot: StudioStatusSnapshot;
   canvasBg: CanvasBgMode;
   onMountCanvas: (canvas: HTMLCanvasElement | null, host: HTMLElement | null) => void;
-  onAspectChange: (aspect: CanvasAspect) => void;
   onViewTabChange: (tab: StageTab) => void;
   onCanvasClick: (clientX: number, clientY: number) => void;
   onUndoBgSeed: () => void;
   onClearBgSeeds: () => void;
   onCompareOriginalChange: (active: boolean) => void;
-  onGenerateClick: () => void;
   onOverlayTestClick: () => void;
 }
 
-const ASPECT_OPTIONS: ReadonlyArray<CanvasAspect> = ['9:16', '1:1', '16:9'];
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 6.0;
-
-function getAspectCssVars(aspect: CanvasAspect): React.CSSProperties {
-  if (aspect === '16:9') return { '--frame-w': 16, '--frame-h': 9 } as React.CSSProperties;
-  if (aspect === '1:1') return { '--frame-w': 1, '--frame-h': 1 } as React.CSSProperties;
-  return { '--frame-w': 9, '--frame-h': 16 } as React.CSSProperties;
-}
 
 export const CanvasStage: React.FC<CanvasStageProps> = ({
   snapshot,
   canvasBg,
   onMountCanvas,
-  onAspectChange,
   onViewTabChange,
   onCanvasClick,
   onUndoBgSeed,
   onClearBgSeeds,
   onCompareOriginalChange,
-  onGenerateClick,
   onOverlayTestClick,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -68,12 +57,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     return () => onMountCanvas(null, null);
   }, [onMountCanvas]);
 
-  // Resetear encuadre al cambiar proporción
-  useEffect(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, [snapshot.canvasAspect]);
-
   const resetViewport = useCallback(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
@@ -87,7 +70,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     });
   }, []);
 
-  // Zoom suave anclado a la posición del cursor (rueda o pinch en trackpad)
+  // Zoom suave hacia el cursor
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
@@ -183,15 +166,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const gridSize = Math.max(14, Math.min(64, Math.round(26 * zoom)));
   const workspaceStyle: React.CSSProperties = {
     backgroundColor: canvasBg,
-    '--ws-dot': isLightWorkspace ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.075)',
-    '--ws-mark': isLightWorkspace ? 'rgba(15, 23, 42, 0.22)' : 'rgba(255, 255, 255, 0.18)',
+    '--ws-dot': isLightWorkspace ? 'rgba(15, 23, 42, 0.11)' : 'rgba(255, 255, 255, 0.075)',
     backgroundSize: `${gridSize}px ${gridSize}px`,
     backgroundPosition: `calc(50% + ${pan.x.toFixed(1)}px) calc(50% + ${pan.y.toFixed(1)}px)`,
   } as React.CSSProperties;
 
   return (
     <div className="stage-main">
-      {/* Barra superior minimalista de una sola fila */}
+      {/* Barra superior limpia sin opciones de tamaño ni duplicados */}
       <header className="stage-topbar macos-stage-bar">
         <div className="stage-topbar-left">
           <div className="macos-seg" role="tablist" aria-label="Vistas del área de trabajo">
@@ -224,22 +206,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               );
             })}
           </div>
-
-          <div id="aspectGroup" className="macos-seg" role="group" aria-label="Proporción de exportación">
-            {ASPECT_OPTIONS.map((asp) => (
-              <button
-                key={asp}
-                type="button"
-                data-aspect={asp}
-                disabled={isBusy}
-                aria-pressed={snapshot.canvasAspect === asp}
-                className={`macos-seg-btn aspect-btn ${snapshot.canvasAspect === asp ? 'is-active active' : ''}`}
-                onClick={() => onAspectChange(asp)}
-              >
-                {asp}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="stage-stats-row">
@@ -249,48 +215,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         </div>
       </header>
 
-      {snapshot.readyToGenerate && !isBusy && (
-        <div id="readyBanner" className="macos-floating-banner">
-          <div className="ready-banner-text">
-            <strong id="readyBannerTitle">{snapshot.imageName} lista para trazar</strong>
-            <span id="readyBannerSub">
-              Haz clic sobre el fondo si deseas limpiar más zonas o inicia el cálculo.
-            </span>
-          </div>
-          <button
-            id="btnStageGenerate"
-            type="button"
-            className="macos-btn is-accent"
-            onClick={onGenerateClick}
-          >
-            Generar simulación
-          </button>
-        </div>
-      )}
-
-      {snapshot.hasGenerated && snapshot.needsRegenerate && !isBusy && (
-        <div id="staleBanner" className="macos-floating-banner is-stale">
-          <div className="ready-banner-text">
-            <strong>Parámetros modificados</strong>
-            <span>Actualiza la simulación para aplicar los nuevos ajustes.</span>
-          </div>
-          <button
-            id="btnStageRegenerate"
-            type="button"
-            className="macos-btn is-accent"
-            onClick={onGenerateClick}
-          >
-            Actualizar
-          </button>
-        </div>
-      )}
-
-      {/* Área de trabajo continua con Zoom y Pan */}
+      {/* Área de trabajo abierta adaptable a tema Claro / Oscuro con Zoom y Pan */}
       <div
         ref={hostRef}
-        className={`stage-viewport workspace-canvas-area ${isPanning ? 'is-panning' : ''} ${
-          showMaskTools && !isPanning ? 'is-eyedropper-ready' : ''
-        }`}
+        className={`stage-viewport workspace-canvas-area ${isLightWorkspace ? 'is-light-ws' : 'is-dark-ws'} ${
+          isPanning ? 'is-panning' : ''
+        } ${showMaskTools && !isPanning ? 'is-eyedropper-ready' : ''}`}
         style={workspaceStyle}
         onPointerDown={handleViewportPointerDown}
         onPointerMove={handleViewportPointerMove}
@@ -306,20 +236,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           id="canvasFrame"
           className="canvas-frame workspace-artboard"
           style={{
-            ...getAspectCssVars(snapshot.canvasAspect),
+            '--frame-w': 16,
+            '--frame-h': 9,
             transform: `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom.toFixed(4)})`,
-          }}
+          } as React.CSSProperties}
         >
-          {/* Guías de esquina sutiles de mesa de trabajo (sin encerrar en un rectángulo) */}
-          {snapshot.hasImage && (
-            <div className="artboard-corner-guides" aria-hidden="true">
-              <span className="corner-mark tl" />
-              <span className="corner-mark tr" />
-              <span className="corner-mark bl" />
-              <span className="corner-mark br" />
-            </div>
-          )}
-
           <canvas
             ref={canvasRef}
             id="fourierCanvas"
@@ -331,8 +252,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           <div id="emptyOverlay" className="stage-overlay workspace-empty-state">
             <h2 className="overlay-title">Espacio de trabajo Fourier</h2>
             <p className="overlay-desc">
-              Importa una imagen desde el inspector lateral o prueba la curva demostrativa.
-              Puedes usar la rueda del ratón para hacer zoom y arrastrar libremente.
+              Arrastra una imagen al inspector o prueba la figura demostrativa.
+              Usa la rueda del ratón para hacer zoom y arrastra para desplazarte.
             </p>
             <button
               id="btnOverlayCurve"
@@ -390,13 +311,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                 onPointerLeave={() => onCompareOriginalChange(false)}
                 onPointerCancel={() => onCompareOriginalChange(false)}
               >
-                Original
+                Ver original
               </button>
             </div>
           </div>
         )}
 
-        {/* Controles flotantes de Zoom y Encuadre (macOS HUD) */}
         <div className="workspace-zoom-hud" aria-label="Controles de zoom del área de trabajo">
           <button
             type="button"

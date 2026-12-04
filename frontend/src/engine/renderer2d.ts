@@ -452,8 +452,8 @@ function getBannerPalette(isLightBg: boolean): BannerPalette {
     return {
       fg: '#1d1d1f',
       muted: '#6e6e73',
-      accent: '#007aff',
-      pillBg: 'rgba(255, 255, 255, 0.84)',
+      accent: '#268ef5',
+      pillBg: 'rgba(255, 255, 255, 0.88)',
       pillBorder: 'rgba(0, 0, 0, 0.08)',
       trackBg: 'rgba(0, 0, 0, 0.09)',
     };
@@ -461,7 +461,7 @@ function getBannerPalette(isLightBg: boolean): BannerPalette {
   return {
     fg: '#f5f5f7',
     muted: '#98989d',
-    accent: '#0a84ff',
+    accent: '#4db2ff',
     pillBg: 'rgba(22, 22, 26, 0.76)',
     pillBorder: 'rgba(255, 255, 255, 0.09)',
     trackBg: 'rgba(255, 255, 255, 0.12)',

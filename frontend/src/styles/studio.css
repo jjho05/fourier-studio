@@ -1,19 +1,20 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --font-macos: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', system-ui, sans-serif;
   --bg-app: #121214;
-  --bg-panel: rgba(28, 28, 30, 0.88);
+  --bg-panel: rgba(28, 28, 30, 0.9);
   --bg-card: rgba(44, 44, 46, 0.56);
   --bg-card-elevated: #2c2c2e;
   --bg-input: rgba(58, 58, 60, 0.58);
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.17);
   --text-primary: #f5f5f7;
   --text-secondary: #a1a1a6;
   --text-muted: #7c7c82;
-  --accent: #0a84ff;
-  --accent-strong: #0070e0;
-  --accent-soft: rgba(10, 132, 255, 0.16);
+  --accent: #4db2ff;
+  --accent-strong: #268ef5;
+  --accent-soft: rgba(77, 178, 255, 0.16);
   --accent-tiktok: #ff375f;
   --accent-tiktok-soft: rgba(255, 55, 95, 0.16);
   --success: #30d158;
@@ -27,19 +28,20 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-app: #ececef;
-  --bg-panel: rgba(246, 246, 248, 0.9);
-  --bg-card: rgba(255, 255, 255, 0.84);
+  --font-macos: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', system-ui, sans-serif;
+  --bg-app: #f4f6fa;
+  --bg-panel: rgba(246, 247, 250, 0.92);
+  --bg-card: rgba(255, 255, 255, 0.88);
   --bg-card-elevated: #ffffff;
   --bg-input: rgba(120, 120, 128, 0.1);
   --border-subtle: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.16);
+  --border-strong: rgba(0, 0, 0, 0.15);
   --text-primary: #1d1d1f;
   --text-secondary: #515154;
   --text-muted: #86868b;
-  --accent: #007aff;
-  --accent-strong: #0062cc;
-  --accent-soft: rgba(0, 122, 255, 0.12);
+  --accent: #268ef5;
+  --accent-strong: #0c75db;
+  --accent-soft: rgba(38, 142, 245, 0.13);
   --accent-tiktok: #ff2d55;
   --accent-tiktok-soft: rgba(255, 45, 85, 0.12);
   --success: #28cd41;
@@ -67,8 +69,10 @@ body,
   overflow: hidden;
   background: var(--bg-app);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-macos);
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
@@ -1032,10 +1036,12 @@ input[type='range'] {
 }
 
 .progress-mono {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.74rem;
+  font-family: var(--font-macos);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--text-secondary);
-  min-width: 44px;
+  min-width: 40px;
   text-align: right;
 }
 
@@ -1338,10 +1344,10 @@ input[type='range'] {
 }
 
 .macos-app-glyph {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #0a84ff, #5e5ce6);
+  background: linear-gradient(145deg, #5cc2ff, #268ef5);
   box-shadow: inset 0 0.5px 1px rgba(255, 255, 255, 0.45);
   flex-shrink: 0;
 }
@@ -1350,7 +1356,7 @@ input[type='range'] {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.016em;
   color: var(--text-primary);
   white-space: nowrap;
 }
@@ -1359,11 +1365,13 @@ input[type='range'] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1.5px 6px;
+  padding: 2px 6.5px;
   border-radius: 999px;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  font-weight: 600;
+  font-family: var(--font-macos);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   color: var(--text-muted);
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
@@ -1563,15 +1571,18 @@ input[type='range'] {
 }
 
 .macos-meta-label {
-  font-size: 11px;
-  font-weight: 500;
+  font-family: var(--font-macos);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 450;
   color: var(--text-muted);
 }
 
+.macos-val-text,
 .macos-mono-val {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-macos);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1910,9 +1921,9 @@ input[type='range'] {
 }
 
 .macos-cta-btn.is-primary {
-  background: linear-gradient(180deg, #1b8fff 0%, #0070e0 100%);
+  background: linear-gradient(180deg, #58b8ff 0%, #268ef5 100%);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .macos-cta-btn.is-synced {
@@ -2160,9 +2171,10 @@ input[type='range'] {
 }
 
 .macos-disclosure-meta {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-macos);
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: 11px;
+  font-weight: 450;
   color: var(--text-muted);
 }
 
@@ -2297,61 +2309,26 @@ input[type='range'] {
 }
 
 .macos-stage-telemetry {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-macos);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 450;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 440px;
+  max-width: 480px;
 }
 
-.macos-floating-banner {
-  position: absolute;
-  top: 56px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 12px 8px 14px;
-  border-radius: 10px;
-  background: rgba(28, 28, 32, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  color: #f5f5f7;
-  max-width: calc(100% - 32px);
-}
-
-.macos-floating-banner .ready-banner-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 11.5px;
-}
-
-.macos-floating-banner .ready-banner-text strong {
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.macos-floating-banner .ready-banner-text span {
-  color: #a1a1a6;
-}
-
-/* Open Black Technical Workspace */
+/* Open Workspace (Adapts seamlessly to Dark & Light macOS themes) */
 .workspace-canvas-area {
   padding: 0;
-  background-color: #000000;
+  background-color: var(--bg-app);
   background-image: radial-gradient(circle, var(--ws-dot, rgba(255, 255, 255, 0.075)) 1px, transparent 1px);
   cursor: grab;
   user-select: none;
   touch-action: none;
+  transition: background-color 0.18s ease;
 }
 
 .workspace-canvas-area.is-panning {
@@ -2362,7 +2339,6 @@ input[type='range'] {
   cursor: crosshair;
 }
 
-/* Sin borde ni rectángulo encerrado: el canvas se funde con el área de trabajo */
 .workspace-artboard {
   height: min(calc(100cqh - 24px), calc((100cqw - 24px) * var(--frame-h) / var(--frame-w)));
   border: 0 !important;
@@ -2374,87 +2350,48 @@ input[type='range'] {
   will-change: transform;
 }
 
-/* Marcas sutiles de esquina estilo visor técnico CAD/Motion */
-.artboard-corner-guides {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.corner-mark {
-  position: absolute;
-  width: 11px;
-  height: 11px;
-  border-color: var(--ws-mark, rgba(255, 255, 255, 0.18));
-  border-style: solid;
-  border-width: 0;
-}
-
-.corner-mark.tl {
-  top: 0;
-  left: 0;
-  border-top-width: 1px;
-  border-left-width: 1px;
-}
-
-.corner-mark.tr {
-  top: 0;
-  right: 0;
-  border-top-width: 1px;
-  border-right-width: 1px;
-}
-
-.corner-mark.bl {
-  bottom: 0;
-  left: 0;
-  border-bottom-width: 1px;
-  border-left-width: 1px;
-}
-
-.corner-mark.br {
-  bottom: 0;
-  right: 0;
-  border-bottom-width: 1px;
-  border-right-width: 1px;
-}
-
 .workspace-empty-state,
 .workspace-loading-state {
-  background: rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;
 }
 
-.workspace-empty-state .overlay-title {
-  font-size: 16px;
+.workspace-canvas-area.is-light-ws .workspace-empty-state,
+.workspace-canvas-area.is-light-ws .workspace-loading-state {
+  background: rgba(244, 246, 250, 0.72);
+}
+
+.workspace-empty-state .overlay-title,
+.workspace-loading-state .overlay-title {
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: #f5f5f7;
+  color: var(--text-primary);
 }
 
 .workspace-empty-state .overlay-desc {
   font-size: 12.5px;
-  color: #98989d;
-  max-width: 380px;
+  color: var(--text-secondary);
+  max-width: 370px;
   line-height: 1.5;
 }
 
-/* Floating Eyedropper & Zoom HUD */
+/* Floating Eyedropper & Zoom HUD (Light & Dark Adaptive) */
 .macos-hud-pill {
   bottom: 14px;
   left: 16px;
   transform: none;
-  background: rgba(26, 26, 30, 0.84);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: var(--bg-panel);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--border-subtle);
   border-radius: 9px;
   padding: 6px 10px;
   font-size: 11.5px;
-  color: #d1d1d6;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  color: var(--text-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   z-index: 20;
 }
 
@@ -2468,11 +2405,11 @@ input[type='range'] {
   gap: 2px;
   padding: 3px;
   border-radius: 8.5px;
-  background: rgba(26, 26, 30, 0.82);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  background: var(--bg-panel);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }
 
 .zoom-hud-btn,
@@ -2481,7 +2418,8 @@ input[type='range'] {
   appearance: none;
   border: 0;
   background: transparent;
-  color: #e5e5ea;
+  color: var(--text-primary);
+  font-family: var(--font-macos);
   height: 24px;
   border-radius: 6px;
   cursor: pointer;
@@ -2500,27 +2438,25 @@ input[type='range'] {
 .zoom-hud-readout {
   min-width: 48px;
   padding: 0 6px;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
 }
 
 .zoom-hud-reset {
   padding: 0 8px;
   margin-left: 2px;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
-  color: #0a84ff;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--accent);
+  border-left: 1px solid var(--border-subtle);
   border-radius: 0 6px 6px 0;
 }
 
 .zoom-hud-btn:hover,
 .zoom-hud-readout:hover,
 .zoom-hud-reset:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: rgba(120, 120, 128, 0.16);
 }
 
 /* Transport Bar Refinement */

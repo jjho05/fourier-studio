@@ -47,8 +47,8 @@ import { exportFourierVideoOffline, triggerBlobDownload } from './videoExport';
 export type SnapshotListener = (snapshot: StudioStatusSnapshot) => void;
 export type ProgressUiListener = (progress01: number) => void;
 
-const DEFAULT_LOGICAL_W = 1080;
-const DEFAULT_LOGICAL_H = 1920;
+const DEFAULT_LOGICAL_W = 1920;
+const DEFAULT_LOGICAL_H = 1080;
 
 export class FourierStudioEngine {
   private liveCanvas: HTMLCanvasElement | null = null;
@@ -68,7 +68,7 @@ export class FourierStudioEngine {
   private logicalWidth = DEFAULT_LOGICAL_W;
   private logicalHeight = DEFAULT_LOGICAL_H;
   private previewScale = 0.5;
-  private currentAspect: CanvasAspect = '9:16';
+  private currentAspect: CanvasAspect = '16:9';
 
   private config: StudioConfig;
   private listeners = new Set<SnapshotListener>();

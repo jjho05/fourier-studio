@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CanvasStage } from './components/CanvasStage';
-import { ConfirmReplaceModal, type PendingSourceAction } from './components/ConfirmReplaceModal';
 import { SidebarControls } from './components/SidebarControls';
 import { TransportBar } from './components/TransportBar';
 import { FourierStudioEngine } from './engine/studioEngine';
@@ -13,30 +12,8 @@ import type {
   VideoFormat,
 } from './types/fourier';
 
-const INITIAL_CONFIG: StudioConfig = {
-  bgMode: 'auto',
-  bgTol: 36,
-  renderMode: 'vectors_only',
-  strokeColorPref: 'auto',
-  strokeCustomHex: '#22d3ee',
-  canvasBg: '#000000',
-  traceMode: 'single',
-  bridgeStyle: 'hidden',
-  revealMode: 'progressive',
-  smoothLevel: 25,
-  edgeDetail: 58,
-  maxArms: 12,
-  harmonicsPct: 82,
-  strokeWidth: 16,
-  fillAlpha: 92,
-  circleAlpha: 84,
-  speed: 10,
-  soundEnabled: true,
-  soundPreset: 'tiktok_crystal',
-  soundVol: 70,
-  showFormula: true,
-  showRefGhost: false,
-};
+const STROKE_BLUE_DARK = '#4db2ff';
+const STROKE_BLUE_LIGHT = '#268ef5';
 
 function resolveTheme(pref: ThemePreference): ResolvedTheme {
   if (pref === 'light' || pref === 'dark') return pref;
@@ -47,39 +24,55 @@ function resolveTheme(pref: ThemePreference): ResolvedTheme {
   return sysDark ? 'dark' : 'light';
 }
 
-function summarizeUrlLabel(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (trimmed.startsWith('data:image/')) return 'Imagen embebida (Data URL)';
+function getInitialThemePref(): ThemePreference {
   try {
-    const u = new URL(trimmed);
-    const tail = u.pathname.split('/').filter(Boolean).pop();
-    return tail ? `${u.hostname}/…/${tail.slice(0, 22)}` : u.hostname;
+    const saved = localStorage.getItem('fourierStudioTheme');
+    if (saved === 'light' || saved === 'dark' || saved === 'auto') return saved;
   } catch {
-    return trimmed.slice(0, 32);
+    // ignore storage errors
   }
+  return 'auto';
+}
+
+function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
+  const isLight = theme === 'light';
+  return {
+    bgMode: 'auto',
+    bgTol: 36,
+    renderMode: 'vectors_only',
+    strokeColorPref: 'custom',
+    strokeCustomHex: isLight ? STROKE_BLUE_LIGHT : STROKE_BLUE_DARK,
+    canvasBg: isLight ? '#f4f6fa' : '#000000',
+    traceMode: 'single',
+    bridgeStyle: 'hidden',
+    revealMode: 'progressive',
+    smoothLevel: 25,
+    edgeDetail: 58,
+    maxArms: 12,
+    harmonicsPct: 82,
+    strokeWidth: 16,
+    fillAlpha: 92,
+    circleAlpha: 84,
+    speed: 10,
+    soundEnabled: true,
+    soundPreset: 'tiktok_crystal',
+    soundVol: 70,
+    showFormula: true,
+    showRefGhost: false,
+  };
 }
 
 export const App: React.FC = () => {
-  const [config, setConfig] = useState<StudioConfig>(INITIAL_CONFIG);
+  const [themePref, setThemePref] = useState<ThemePreference>(getInitialThemePref);
   const [videoFormat, setVideoFormat] = useState<VideoFormat>('mp4');
-  const [pendingAction, setPendingAction] = useState<PendingSourceAction | null>(null);
-  const [modalBusy, setModalBusy] = useState(false);
-  const [themePref, setThemePref] = useState<ThemePreference>(() => {
-    try {
-      const saved = localStorage.getItem('fourierStudioTheme');
-      if (saved === 'light' || saved === 'dark' || saved === 'auto') return saved;
-    } catch {
-      // ignore storage errors
-    }
-    return 'auto';
-  });
 
   const engineRef = useRef<FourierStudioEngine | null>(null);
   if (!engineRef.current) {
-    engineRef.current = new FourierStudioEngine(INITIAL_CONFIG);
+    engineRef.current = new FourierStudioEngine(buildInitialConfig(resolveTheme(themePref)));
   }
   const engine = engineRef.current;
 
+  const [config, setConfig] = useState<StudioConfig>(() => engine.getConfig());
   const [snapshot, setSnapshot] = useState<StudioStatusSnapshot>(() => engine.getSnapshot());
 
   useEffect(() => {
@@ -93,10 +86,21 @@ export const App: React.FC = () => {
     };
   }, [engine]);
 
-  // Tema Auto / Claro / Oscuro
+  // Sincronizar tema Auto / Claro / Oscuro en el panel y en el área de trabajo completa
   useEffect(() => {
     const apply = () => {
-      document.documentElement.setAttribute('data-theme', resolveTheme(themePref));
+      const resolved = resolveTheme(themePref);
+      document.documentElement.setAttribute('data-theme', resolved);
+      const targetBg = resolved === 'light' ? '#f4f6fa' : '#000000';
+      const targetStroke = resolved === 'light' ? STROKE_BLUE_LIGHT : STROKE_BLUE_DARK;
+      const cur = engine.getConfig();
+      if (cur.canvasBg !== targetBg || cur.strokeCustomHex !== targetStroke || cur.strokeColorPref !== 'custom') {
+        engine.updateConfig({
+          canvasBg: targetBg,
+          strokeColorPref: 'custom',
+          strokeCustomHex: targetStroke,
+        });
+      }
     };
     apply();
     try {
@@ -111,39 +115,23 @@ export const App: React.FC = () => {
       return () => mq.removeEventListener('change', onChange);
     }
     return undefined;
-  }, [themePref]);
+  }, [engine, themePref]);
 
-  const runGuardedSourceAction = useCallback(
-    (kind: PendingSourceAction['kind'], label: string, execute: () => Promise<void> | void) => {
+  const executeDirectSourceAction = useCallback(
+    (execute: () => Promise<void> | void) => {
       const liveSnap = engine.getSnapshot();
-      if (liveSnap.isRecording || liveSnap.isGenerating || modalBusy) {
-        engine.reportNotice('Espera a que termine o cancela la operación actual antes de cambiar de imagen.', true);
-        return;
-      }
-      if (liveSnap.hasGenerated && !liveSnap.hasExportedCurrent) {
-        setPendingAction({ kind, label, execute });
+      if (liveSnap.isRecording || liveSnap.isGenerating) {
+        engine.reportNotice('Espera a que termine la operación actual antes de cambiar de imagen.', true);
         return;
       }
       void execute();
     },
-    [engine, modalBusy],
+    [engine],
   );
 
-  // Avisar al intentar cerrar o recargar si hay una simulación generada sin guardar
-  useEffect(() => {
-    if (!snapshot.hasGenerated || snapshot.hasExportedCurrent) return undefined;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [snapshot.hasGenerated, snapshot.hasExportedCurrent]);
-
-  // Pegar imagen o URL directo desde Cmd/Ctrl+V
+  // Pegar imagen o URL directo desde Cmd/Ctrl+V sin diálogos intermedios
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (pendingAction || modalBusy) return;
       const items = e.clipboardData?.items;
       if (items) {
         for (const item of Array.from(items)) {
@@ -151,11 +139,7 @@ export const App: React.FC = () => {
             const file = item.getAsFile();
             if (file) {
               e.preventDefault();
-              runGuardedSourceAction(
-                'replace',
-                file.name || 'Imagen del portapapeles',
-                () => engine.loadFromClipboardBlob(file),
-              );
+              executeDirectSourceAction(() => engine.loadFromClipboardBlob(file));
               return;
             }
           }
@@ -165,12 +149,12 @@ export const App: React.FC = () => {
       const activeEl = document.activeElement as HTMLElement | null;
       if (txt && /^(https?:\/\/|data:image\/)/i.test(txt) && activeEl?.id !== 'txtImageUrl') {
         e.preventDefault();
-        runGuardedSourceAction('replace', summarizeUrlLabel(txt), () => engine.loadFromUrl(txt));
+        executeDirectSourceAction(() => engine.loadFromUrl(txt));
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [engine, modalBusy, pendingAction, runGuardedSourceAction]);
+  }, [engine, executeDirectSourceAction]);
 
   const handleUpdateConfig = useCallback(
     (partial: Partial<StudioConfig>) => {
@@ -189,7 +173,7 @@ export const App: React.FC = () => {
 
   const handlePasteButtonClick = useCallback(async () => {
     if (snapshot.isRecording || snapshot.isGenerating) {
-      engine.reportNotice('Espera a que termine o cancela la operación actual.', true);
+      engine.reportNotice('Espera a que termine la operación actual.', true);
       return;
     }
     if (!navigator.clipboard || !navigator.clipboard.read) {
@@ -205,18 +189,14 @@ export const App: React.FC = () => {
         const imgType = item.types.find((t) => t.startsWith('image/'));
         if (imgType) {
           const blob = await item.getType(imgType);
-          runGuardedSourceAction('replace', 'Imagen del portapapeles', () =>
-            engine.loadFromClipboardBlob(blob),
-          );
+          executeDirectSourceAction(() => engine.loadFromClipboardBlob(blob));
           return;
         }
       }
       if (navigator.clipboard.readText) {
         const clipText = (await navigator.clipboard.readText()).trim();
         if (/^(https?:\/\/|data:image\/)/i.test(clipText)) {
-          runGuardedSourceAction('replace', summarizeUrlLabel(clipText), () =>
-            engine.loadFromUrl(clipText),
-          );
+          executeDirectSourceAction(() => engine.loadFromUrl(clipText));
           return;
         }
       }
@@ -227,39 +207,7 @@ export const App: React.FC = () => {
         true,
       );
     }
-  }, [engine, runGuardedSourceAction, snapshot.isGenerating, snapshot.isRecording]);
-
-  const handleJumpPreview = useCallback(() => {
-    engine.setViewTab('mask');
-    document.getElementById('canvasFrame')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [engine]);
-
-  const handleConfirmDiscard = useCallback(async () => {
-    if (!pendingAction) return;
-    const action = pendingAction;
-    setPendingAction(null);
-    await action.execute();
-  }, [pendingAction]);
-
-  const handleConfirmSavePng = useCallback(async () => {
-    if (!pendingAction) return;
-    const action = pendingAction;
-    setModalBusy(true);
-    try {
-      const saved = await engine.exportPng();
-      if (saved) {
-        setPendingAction(null);
-        await action.execute();
-      }
-    } finally {
-      setModalBusy(false);
-    }
-  }, [engine, pendingAction]);
-
-  const handleConfirmExportVideo = useCallback(() => {
-    setPendingAction(null);
-    void engine.startOrAbortVideoExport(videoFormat);
-  }, [engine, videoFormat]);
+  }, [engine, executeDirectSourceAction, snapshot.isGenerating, snapshot.isRecording]);
 
   return (
     <div className="studio-shell">
@@ -269,26 +217,20 @@ export const App: React.FC = () => {
         themePref={themePref}
         onThemeChange={setThemePref}
         onUpdateConfig={handleUpdateConfig}
-        onLoadFile={(f) => runGuardedSourceAction('replace', f.name, () => engine.loadFromFile(f))}
+        onLoadFile={(f) => executeDirectSourceAction(() => engine.loadFromFile(f))}
         onLoadUrl={(u) => {
           const trimmed = u.trim();
           if (!trimmed) {
             engine.reportNotice('Pega un enlace de imagen válido antes de cargar.', true);
             return;
           }
-          runGuardedSourceAction('replace', summarizeUrlLabel(trimmed), () => engine.loadFromUrl(trimmed));
+          executeDirectSourceAction(() => engine.loadFromUrl(trimmed));
         }}
-        onLoadParametric={() =>
-          runGuardedSourceAction('replace', 'Curva paramétrica π', () => engine.loadParametricTest())
-        }
-        onClearSource={() =>
-          runGuardedSourceAction('clear', snapshot.imageName, () => engine.clearSource())
-        }
+        onLoadParametric={() => executeDirectSourceAction(() => engine.loadParametricTest())}
+        onClearSource={() => executeDirectSourceAction(() => engine.clearSource())}
         onPasteClipboardClick={() => void handlePasteButtonClick()}
         onClearPickedBg={() => engine.clearAllBgSeeds()}
-        onJumpPreview={handleJumpPreview}
         onGenerate={() => void engine.generateSimulation(true)}
-        onToggleSound={() => engine.toggleSound()}
         onTestSound={() => engine.testSoundPreset()}
       />
 
@@ -297,16 +239,12 @@ export const App: React.FC = () => {
           snapshot={snapshot}
           canvasBg={config.canvasBg}
           onMountCanvas={handleMountCanvas}
-          onAspectChange={(aspect) => engine.setAspect(aspect)}
           onViewTabChange={(t: StageTab) => engine.setViewTab(t)}
           onCanvasClick={(x, y) => engine.handleCanvasClick(x, y)}
           onUndoBgSeed={() => engine.undoLastBgSeed()}
           onClearBgSeeds={() => engine.clearAllBgSeeds()}
           onCompareOriginalChange={(active) => engine.setCompareOriginal(active)}
-          onGenerateClick={() => void engine.generateSimulation(true)}
-          onOverlayTestClick={() =>
-            runGuardedSourceAction('replace', 'Curva paramétrica π', () => engine.loadParametricTest())
-          }
+          onOverlayTestClick={() => executeDirectSourceAction(() => engine.loadParametricTest())}
         />
 
         <TransportBar
@@ -319,17 +257,6 @@ export const App: React.FC = () => {
           onExportVideo={() => void engine.startOrAbortVideoExport(videoFormat)}
         />
       </main>
-
-      <ConfirmReplaceModal
-        pending={pendingAction}
-        currentImageName={snapshot.imageName}
-        videoFormat={videoFormat}
-        isBusy={modalBusy}
-        onCancel={() => setPendingAction(null)}
-        onDiscardAndContinue={() => void handleConfirmDiscard()}
-        onSavePngAndContinue={() => void handleConfirmSavePng()}
-        onExportVideoInstead={handleConfirmExportVideo}
-      />
     </div>
   );
 };

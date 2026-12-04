@@ -43,6 +43,7 @@ import {
 } from './renderer2d';
 import { buildVectorShapesFromRegions, extractUniversalPolylines } from './vectorExtract';
 import { exportFourierVideoOffline, triggerBlobDownload } from './videoExport';
+import { renderFourierWavesFrame } from './waveRenderer';
 
 export type SnapshotListener = (snapshot: StudioStatusSnapshot) => void;
 export type ProgressUiListener = (progress01: number) => void;
@@ -110,6 +111,9 @@ export class FourierStudioEngine {
   private loadingMessage = 'Vectorizando y calculando FFT 2D...';
   private isPlaying = false;
   private loopHoldRemainingSec = 0;
+  private isWavePlaying = true;
+  private wavePhaseRad = 0;
+  private waveElapsedSec = 0;
   private animProgress = 0;
   private liveCursor: TimelineCursor = { stageIndex: -1, stepIndex: -1 };
   private rafId = 0;
@@ -169,6 +173,7 @@ export class FourierStudioEngine {
   getSnapshot(): StudioStatusSnapshot {
     return {
       hasImage: Boolean(this.source),
+      isParametricSource: Boolean(this.source && this.source.originType === 'parametric'),
       imageName: this.source ? this.source.name : 'Sin imagen',
       imageDims: this.source ? `${this.source.width}×${this.source.height}` : '',
       sourceThumbUrl: this.sourceThumbUrl,
@@ -179,6 +184,7 @@ export class FourierStudioEngine {
       isGenerating: this.isGenerating,
       loadingMessage: this.loadingMessage,
       isPlaying: this.isPlaying,
+      isWavePlaying: this.isWavePlaying,
       progress: this.animProgress,
       canvasAspect: this.currentAspect,
       activeViewTab: this.activeViewTab,
@@ -324,7 +330,47 @@ export class FourierStudioEngine {
       const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
       this.lastFrameTime = now;
 
-      if (!this.source || this.isGenerating) {
+      if (this.isGenerating) {
+        this.liveAudio.silence();
+        this.drawIdleCanvas();
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (this.activeViewTab === 'waves') {
+        this.liveAudio.silence();
+        const speed = this.config.speed / 10;
+        if (this.isWavePlaying) {
+          this.wavePhaseRad += dt * 1.85 * speed;
+          this.waveElapsedSec += dt * speed;
+        }
+        if (this.liveCtx && this.liveCanvas) {
+          renderFourierWavesFrame({
+            targetCtx: this.liveCtx,
+            bufW: this.liveCanvas.width,
+            bufH: this.liveCanvas.height,
+            logicalW: this.logicalWidth,
+            logicalH: this.logicalHeight,
+            scale: this.previewScale,
+            canvasBg: this.config.canvasBg,
+            signalType: this.config.waveSignal,
+            layoutMode: this.config.waveLayout,
+            maxHarmonics: this.config.waveMaxHarmonics,
+            autoIterate: this.config.waveAutoIterate,
+            showComponents: this.config.waveShowComponents,
+            showFormula: this.config.showFormula,
+            strokeWidthPx: this.config.strokeWidth / 10,
+            circleAlpha01: this.config.circleAlpha / 100,
+            phaseRad: this.wavePhaseRad,
+            elapsedSec: this.waveElapsedSec,
+            imageArms: this.finalArms,
+          });
+        }
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      if (!this.source) {
         this.liveAudio.silence();
         this.drawIdleCanvas();
         this.rafId = requestAnimationFrame(tick);
@@ -474,7 +520,36 @@ export class FourierStudioEngine {
   }
 
   private renderCurrentFrameImmediate(): void {
-    if (!this.source || this.isGenerating) {
+    if (this.isGenerating) {
+      this.drawIdleCanvas();
+      return;
+    }
+    if (this.activeViewTab === 'waves') {
+      if (this.liveCtx && this.liveCanvas) {
+        renderFourierWavesFrame({
+          targetCtx: this.liveCtx,
+          bufW: this.liveCanvas.width,
+          bufH: this.liveCanvas.height,
+          logicalW: this.logicalWidth,
+          logicalH: this.logicalHeight,
+          scale: this.previewScale,
+          canvasBg: this.config.canvasBg,
+          signalType: this.config.waveSignal,
+          layoutMode: this.config.waveLayout,
+          maxHarmonics: this.config.waveMaxHarmonics,
+          autoIterate: this.config.waveAutoIterate,
+          showComponents: this.config.waveShowComponents,
+          showFormula: this.config.showFormula,
+          strokeWidthPx: this.config.strokeWidth / 10,
+          circleAlpha01: this.config.circleAlpha / 100,
+          phaseRad: this.wavePhaseRad,
+          elapsedSec: this.waveElapsedSec,
+          imageArms: this.finalArms,
+        });
+      }
+      return;
+    }
+    if (!this.source) {
       this.drawIdleCanvas();
       return;
     }
@@ -742,7 +817,8 @@ export class FourierStudioEngine {
   }
 
   setViewTab(tab: StageTab): void {
-    if (!this.source || this.isRecording) return;
+    if (this.isRecording) return;
+    if (tab !== 'waves' && tab !== 'original' && !this.source) return;
     if (tab === 'simulation' && !this.hasGenerated) return;
     this.activeViewTab = tab;
     if (tab !== 'mask') {
@@ -752,6 +828,9 @@ export class FourierStudioEngine {
       this.isPlaying = false;
       this.loopHoldRemainingSec = 0;
       this.liveAudio.silence();
+    }
+    if (tab === 'waves') {
+      this.isWavePlaying = true;
     }
     if (tab === 'mask' && this.source) {
       void this.ensureExtractionAndMaskPreview(false);
@@ -954,6 +1033,23 @@ export class FourierStudioEngine {
     this.loadSeq++;
     const src = buildParametricPiCanvas();
     this.applyLoadedSource(src);
+    void this.generateSimulation(true);
+  }
+
+  returnToManualImageMode(): void {
+    if (this.isGenerating || this.isRecording) return;
+    if (this.source && this.source.originType === 'parametric') {
+      this.clearSource();
+      return;
+    }
+    if (!this.source) {
+      this.activeViewTab = 'original';
+      this.compareOriginal = false;
+      this.drawIdleCanvas();
+      this.emitSnapshot();
+      return;
+    }
+    this.setViewTab(this.hasGenerated ? 'simulation' : 'original');
   }
 
   handleCanvasClick(clientX: number, clientY: number): void {
@@ -1133,6 +1229,11 @@ export class FourierStudioEngine {
   }
 
   togglePlayPause(): void {
+    if (this.activeViewTab === 'waves') {
+      this.isWavePlaying = !this.isWavePlaying;
+      this.emitSnapshot();
+      return;
+    }
     if (!this.hasGenerated || this.timelineStages.length === 0) return;
     if (this.animProgress >= 0.999) {
       this.resetAnimation(true);
@@ -1149,6 +1250,14 @@ export class FourierStudioEngine {
   }
 
   restartAnimation(): void {
+    if (this.activeViewTab === 'waves') {
+      this.wavePhaseRad = 0;
+      this.waveElapsedSec = 0;
+      this.isWavePlaying = true;
+      this.renderCurrentFrameImmediate();
+      this.emitSnapshot();
+      return;
+    }
     if (!this.hasGenerated || this.timelineStages.length === 0) return;
     this.resetAnimation(true);
     if (this.config.soundEnabled) this.liveAudio.ensureReady();
@@ -1216,7 +1325,7 @@ export class FourierStudioEngine {
   }
 
   exportPng(): Promise<boolean> {
-    if (!this.liveCanvas || !this.source) {
+    if (!this.liveCanvas || (!this.source && this.activeViewTab !== 'waves')) {
       this.urlFeedback = 'Carga una imagen antes de exportar PNG.';
       this.urlFeedbackError = true;
       this.emitSnapshot();

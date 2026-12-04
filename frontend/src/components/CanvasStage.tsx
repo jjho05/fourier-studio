@@ -12,7 +12,8 @@ interface CanvasStageProps {
   onClearBgSeeds: () => void;
   onCompareOriginalChange: (active: boolean) => void;
   onToggleCompareOriginal: () => void;
-  onOverlayTestClick: () => void;
+  onStartParametricPi: () => void;
+  onReturnManualMode: () => void;
 }
 
 const MIN_ZOOM = 0.4;
@@ -35,7 +36,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   onClearBgSeeds,
   onCompareOriginalChange,
   onToggleCompareOriginal,
-  onOverlayTestClick,
+  onStartParametricPi,
+  onReturnManualMode,
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -114,6 +116,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   }, []);
 
   const isBusy = snapshot.isGenerating || snapshot.isRecording;
+  const isWaveMode = snapshot.activeViewTab === 'waves';
+  const isPiMode = !isWaveMode && snapshot.isParametricSource;
+  const isSpecialMode = isWaveMode || isPiMode;
   const showMaskTools = snapshot.hasImage && snapshot.activeViewTab === 'mask' && !isBusy;
   const isLightWorkspace = canvasBg === '#ffffff' || canvasBg === '#f4f6fa';
   const showOriginCornerPip =
@@ -200,10 +205,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
   return (
     <div className="stage-main">
-      {/* Barra superior limpia sin opciones de tamaño ni duplicados */}
+      {/* Barra superior: [Original | Recorte | Simulación] + [Simulación π | Ondas de señal] + regreso a imagen manual */}
       <header className="stage-topbar macos-stage-bar">
         <div className="stage-topbar-left">
-          <div className="macos-seg" role="tablist" aria-label="Vistas del área de trabajo">
+          <div className="macos-seg" role="tablist" aria-label="Vistas de imagen">
             {[
               { id: 'original', label: 'Original' },
               { id: 'mask', label: 'Vista previa' },
@@ -211,8 +216,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             ].map((tab) => {
               const tabDisabled =
                 isBusy ||
-                !snapshot.hasImage ||
+                (tab.id !== 'original' && !snapshot.hasImage) ||
                 (tab.id === 'simulation' && !snapshot.hasGenerated);
+              const isTabActive = !isWaveMode && snapshot.activeViewTab === tab.id;
               return (
                 <button
                   key={tab.id}
@@ -224,9 +230,15 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
                       ? 'Primero pulsa Generar simulación'
                       : undefined
                   }
-                  aria-selected={snapshot.activeViewTab === tab.id}
-                  className={`macos-seg-btn view-tab ${snapshot.activeViewTab === tab.id ? 'is-active active' : ''}`}
-                  onClick={() => onViewTabChange(tab.id as StageTab)}
+                  aria-selected={isTabActive}
+                  className={`macos-seg-btn view-tab ${isTabActive ? 'is-active active' : ''}`}
+                  onClick={() => {
+                    if (isWaveMode && tab.id === 'original' && snapshot.isParametricSource) {
+                      onReturnManualMode();
+                      return;
+                    }
+                    onViewTabChange(tab.id as StageTab);
+                  }}
                 >
                   {tab.label}
                 </button>
@@ -265,11 +277,57 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               {snapshot.compareOriginal ? 'Comparando ✓' : 'Comparar'}
             </button>
           )}
+
+          <div className="macos-seg" role="group" aria-label="Modos especiales de Fourier">
+            <button
+              id="btnTestCurve"
+              type="button"
+              disabled={isBusy}
+              aria-pressed={isPiMode}
+              title={isPiMode ? 'Salir de Simulación π y volver a imagen manual' : 'Simular curva paramétrica π'}
+              className={`macos-seg-btn ${isPiMode ? 'is-active' : ''}`}
+              onClick={() => {
+                if (isPiMode) onReturnManualMode();
+                else onStartParametricPi();
+              }}
+            >
+              Simulación π
+            </button>
+            <button
+              id="btnWavesMode"
+              type="button"
+              disabled={isBusy}
+              aria-pressed={isWaveMode}
+              title={isWaveMode ? 'Salir de Ondas y volver a imagen manual' : 'Ver gráficas de ondas de señal con Fourier'}
+              className={`macos-seg-btn ${isWaveMode ? 'is-active' : ''}`}
+              onClick={() => {
+                if (isWaveMode) onReturnManualMode();
+                else onViewTabChange('waves');
+              }}
+            >
+              Ondas de señal
+            </button>
+          </div>
+
+          {isSpecialMode && (
+            <button
+              id="btnReturnManual"
+              type="button"
+              disabled={isBusy}
+              className="macos-btn macos-btn-xs is-accent"
+              title="Volver al modo de ingresar imágenes manualmente"
+              onClick={onReturnManualMode}
+            >
+              ← Subir imagen
+            </button>
+          )}
         </div>
 
         <div className="stage-stats-row">
           <span id="statsInfo" className="macos-stage-telemetry">
-            {snapshot.statsInfo}
+            {isWaveMode
+              ? 'Ondas 1D · Fasores y proyección temporal en vivo'
+              : snapshot.statsInfo}
           </span>
         </div>
       </header>
@@ -307,20 +365,19 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           />
         </div>
 
-        {!snapshot.hasImage && (
+        {!snapshot.hasImage && !isWaveMode && (
           <div id="emptyOverlay" className="stage-overlay workspace-empty-state">
             <h2 className="overlay-title">Espacio de trabajo Fourier</h2>
             <p className="overlay-desc">
-              Arrastra una imagen al inspector o prueba la figura demostrativa.
-              Usa la rueda del ratón para hacer zoom y arrastra para desplazarte.
+              Arrastra una imagen aquí, pégala con Ctrl+V o selecciónala desde tu equipo.
             </p>
             <button
-              id="btnOverlayCurve"
+              id="btnOverlayUpload"
               type="button"
               className="macos-btn is-accent"
-              onClick={onOverlayTestClick}
+              onClick={() => document.getElementById('imageUpload')?.click()}
             >
-              Probar figura π
+              Seleccionar imagen…
             </button>
           </div>
         )}

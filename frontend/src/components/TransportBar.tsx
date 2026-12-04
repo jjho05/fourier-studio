@@ -39,8 +39,12 @@ export const TransportBar: React.FC<TransportBarProps> = ({
     });
   }, [engine]);
 
-  const disabledPlayback = !snapshot.hasGenerated || snapshot.isGenerating || snapshot.isRecording;
+  const isWaveView = snapshot.activeViewTab === 'waves';
+  const disabledPlayback = isWaveView
+    ? snapshot.isGenerating || snapshot.isRecording
+    : !snapshot.hasGenerated || snapshot.isGenerating || snapshot.isRecording;
   const disabledExportVideo = !snapshot.hasGenerated || snapshot.isGenerating;
+  const playingNow = isWaveView ? snapshot.isWavePlaying : snapshot.isPlaying;
 
   return (
     <footer className="transport-bar" aria-label="Controles de reproducción y exportación">
@@ -53,13 +57,13 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           onClick={() => engine.togglePlayPause()}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            {snapshot.isPlaying ? (
+            {playingNow ? (
               <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
             ) : (
               <path d="M8 5v14l11-7z" />
             )}
           </svg>
-          <span>{snapshot.isPlaying ? 'Pausar' : 'Reproducir'}</span>
+          <span>{playingNow ? 'Pausar' : 'Reproducir'}</span>
         </button>
         <button
           id="btnRestart"
@@ -79,7 +83,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           id="btnFinishReveal"
           type="button"
           className="btn btn-icon-label"
-          disabled={disabledPlayback}
+          disabled={disabledPlayback || isWaveView}
           title="Ir al final (100%)"
           aria-label="Ir al final"
           onClick={() => engine.finishRevealNow()}
@@ -142,7 +146,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           min={0}
           max={SCRUB_MAX}
           defaultValue={0}
-          disabled={disabledPlayback}
+          disabled={disabledPlayback || isWaveView}
           aria-label="Progreso de animación"
           onInput={(e) => {
             const val = Number((e.target as HTMLInputElement).value);
@@ -159,7 +163,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           id="btnExportPng"
           type="button"
           className="btn"
-          disabled={!snapshot.hasImage || snapshot.isGenerating || snapshot.isRecording}
+          disabled={(!snapshot.hasImage && !isWaveView) || snapshot.isGenerating || snapshot.isRecording}
           title="Exportar imagen PNG actual"
           onClick={onExportPng}
         >

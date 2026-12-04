@@ -9,6 +9,8 @@ import type {
   StudioConfig,
   StudioStatusSnapshot,
   ThemePreference,
+  WaveLayoutMode,
+  WaveSignalType,
 } from '../types/fourier';
 
 interface SidebarControlsProps {
@@ -19,7 +21,6 @@ interface SidebarControlsProps {
   onUpdateConfig: (partial: Partial<StudioConfig>) => void;
   onLoadFile: (file: File) => void;
   onLoadUrl: (url: string) => void;
-  onLoadParametric: () => void;
   onClearSource: () => void;
   onPasteClipboardClick: () => void;
   onClearPickedBg: () => void;
@@ -59,7 +60,6 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
   onUpdateConfig,
   onLoadFile,
   onLoadUrl,
-  onLoadParametric,
   onClearSource,
   onPasteClipboardClick,
   onClearPickedBg,
@@ -177,6 +177,180 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
       </header>
 
       <div className="macos-inspector-scroll">
+        {snapshot.activeViewTab === 'waves' ? (
+          <>
+            {/* =======================================================
+                INSPECTOR DE ONDAS DE SEÑAL (FOURIER 1D)
+               ======================================================= */}
+            <section className="macos-section">
+              <div className="macos-section-head">
+                <h2 className="macos-section-title">Señal periódica</h2>
+                <span className="macos-meta-label">Serie 1D</span>
+              </div>
+
+              <div className="macos-prop-row">
+                <label htmlFor="selWaveSignal" className="macos-prop-label">Forma de onda</label>
+                <div className="macos-select-wrap">
+                  <select
+                    id="selWaveSignal"
+                    className="macos-select"
+                    value={config.waveSignal}
+                    onChange={(e) => onUpdateConfig({ waveSignal: e.target.value as WaveSignalType })}
+                  >
+                    <option value="square">Onda cuadrada</option>
+                    <option value="sawtooth">Diente de sierra</option>
+                    <option value="triangle">Onda triangular</option>
+                    <option value="pulse">Tren de pulsos</option>
+                    <option value="rectified">Senoidal rectificada</option>
+                    {snapshot.hasGenerated && (
+                      <option value="image_signal">Señal de tu imagen 2D</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="macos-slider-group">
+                <div className="macos-slider-head">
+                  <span>Disposición visual</span>
+                </div>
+                <div className="macos-seg macos-seg-grid2" role="tablist" aria-label="Disposición de gráficas">
+                  {(
+                    [
+                      { id: 'grid_iterations', label: 'Cuadrícula 2×2' },
+                      { id: 'harmonic_cascade', label: 'Onda por onda' },
+                    ] as ReadonlyArray<{ id: WaveLayoutMode; label: string }>
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={config.waveLayout === item.id}
+                      className={`macos-seg-btn ${config.waveLayout === item.id ? 'is-active' : ''}`}
+                      onClick={() => onUpdateConfig({ waveLayout: item.id })}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="macos-section macos-section-last">
+              <div className="macos-section-head">
+                <h2 className="macos-section-title">Iteración y ondas</h2>
+                <span className="macos-meta-label">N = {config.waveMaxHarmonics}</span>
+              </div>
+
+              <div className="macos-slider-group">
+                <div className="macos-slider-head">
+                  <span>Armónicos máximos (N)</span>
+                  <span className="macos-val-text">{config.waveMaxHarmonics}</span>
+                </div>
+                <input
+                  id="rngWaveHarmonics"
+                  type="range"
+                  className="macos-range"
+                  style={rangeFillStyle(config.waveMaxHarmonics, 1, 60)}
+                  min={1}
+                  max={60}
+                  step={1}
+                  value={config.waveMaxHarmonics}
+                  onChange={(e) => onUpdateConfig({ waveMaxHarmonics: Number(e.target.value) })}
+                />
+              </div>
+
+              <div className="macos-slider-group">
+                <div className="macos-slider-head">
+                  <span>Velocidad de oscilación</span>
+                  <span className="macos-val-text">{(config.speed / 10).toFixed(1)}×</span>
+                </div>
+                <input
+                  type="range"
+                  className="macos-range"
+                  style={rangeFillStyle(config.speed, 2, 30)}
+                  min={2}
+                  max={30}
+                  step={1}
+                  value={config.speed}
+                  onChange={(e) => onUpdateConfig({ speed: Number(e.target.value) })}
+                />
+              </div>
+
+              <div className="macos-slider-group">
+                <div className="macos-slider-head">
+                  <span>Grosor de trazo</span>
+                  <span className="macos-val-text">{(config.strokeWidth / 10).toFixed(1)} px</span>
+                </div>
+                <input
+                  type="range"
+                  className="macos-range"
+                  style={rangeFillStyle(config.strokeWidth, 8, 45)}
+                  min={8}
+                  max={45}
+                  step={1}
+                  value={config.strokeWidth}
+                  onChange={(e) => onUpdateConfig({ strokeWidth: Number(e.target.value) })}
+                />
+              </div>
+
+              <div className="macos-slider-group">
+                <div className="macos-slider-head">
+                  <span>Opacidad de fasores</span>
+                  <span className="macos-val-text">{config.circleAlpha}%</span>
+                </div>
+                <input
+                  type="range"
+                  className="macos-range"
+                  style={rangeFillStyle(config.circleAlpha, 0, 100)}
+                  min={0}
+                  max={100}
+                  step={2}
+                  value={config.circleAlpha}
+                  onChange={(e) => onUpdateConfig({ circleAlpha: Number(e.target.value) })}
+                />
+              </div>
+
+              <div className="macos-toggle-group">
+                <label className="macos-toggle-row">
+                  <span>Iterar automáticamente (1 → N)</span>
+                  <span className="macos-switch">
+                    <input
+                      type="checkbox"
+                      checked={config.waveAutoIterate}
+                      onChange={(e) => onUpdateConfig({ waveAutoIterate: e.target.checked })}
+                    />
+                    <span className="macos-switch-track" />
+                  </span>
+                </label>
+
+                <label className="macos-toggle-row">
+                  <span>Animar ondas individuales</span>
+                  <span className="macos-switch">
+                    <input
+                      type="checkbox"
+                      checked={config.waveShowComponents}
+                      onChange={(e) => onUpdateConfig({ waveShowComponents: e.target.checked })}
+                    />
+                    <span className="macos-switch-track" />
+                  </span>
+                </label>
+
+                <label className="macos-toggle-row">
+                  <span>Mostrar ecuación de la onda</span>
+                  <span className="macos-switch">
+                    <input
+                      type="checkbox"
+                      checked={config.showFormula}
+                      onChange={(e) => onUpdateConfig({ showFormula: e.target.checked })}
+                    />
+                    <span className="macos-switch-track" />
+                  </span>
+                </label>
+              </div>
+            </section>
+          </>
+        ) : (
+          <>
         {/* =======================================================
             SECCIÓN 1: IMAGEN DE ORIGEN Y MÁSCARA
            ======================================================= */}
@@ -227,19 +401,6 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
                 </button>
                 {snapshot.hasImage && (
                   <>
-                    <button
-                      id="btnTestCurve"
-                      type="button"
-                      role="menuitem"
-                      className="macos-menu-item"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setSourceMenuOpen(false);
-                        onLoadParametric();
-                      }}
-                    >
-                      <span>Cargar figura demostrativa (π)</span>
-                    </button>
                     <div className="macos-menu-sep" />
                     <button
                       id="btnClearImage"
@@ -902,6 +1063,8 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
             )}
           </div>
         </section>
+          </>
+        )}
       </div>
     </aside>
   );

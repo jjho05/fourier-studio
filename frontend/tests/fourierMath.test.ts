@@ -21,6 +21,7 @@ import {
   resolveTimelineAt,
 } from '../src/engine/renderer2d';
 import { cyclicChaikin, rdpSimplifyClosed, signedPolyArea2 } from '../src/engine/vectorExtract';
+import { buildWaveHarmonics } from '../src/engine/waveRenderer';
 import type { EpicycleTerm, PolylineSegment } from '../src/types/fourier';
 
 describe('Fourier Math & Geometry Engine V3', () => {
@@ -321,5 +322,19 @@ describe('Fourier Math & Geometry Engine V3', () => {
     await expect(loadImageFromRemoteUrl('file:///etc/passwd', false)).rejects.toThrow(
       /http:\/\/, https:\/\/|data:image\//i,
     );
+  });
+
+  it('construye series armónicas exactas para ondas periódicas (cuadrada, sierra y triangular)', () => {
+    const sq = buildWaveHarmonics('square', 4);
+    expect(sq.map((t) => t.freq)).toEqual([1, 3, 5, 7]);
+    expect(sq[0].amp).toBeGreaterThan(sq[1].amp);
+
+    const saw = buildWaveHarmonics('sawtooth', 4);
+    expect(saw.map((t) => t.freq)).toEqual([1, 2, 3, 4]);
+    expect(saw[1].phase).toBeCloseTo(Math.PI, 4);
+
+    const tri = buildWaveHarmonics('triangle', 3);
+    expect(tri.map((t) => t.freq)).toEqual([1, 3, 5]);
+    expect(tri[0].amp / tri[1].amp).toBeCloseTo(9, 2);
   });
 });

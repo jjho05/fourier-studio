@@ -7,7 +7,9 @@ export type TraceMode = 'single' | 'multi';
 export type BridgeStyle = 'hidden' | 'faint' | 'solid';
 export type RevealMode = 'progressive' | 'simultaneous';
 export type CanvasBgMode = '#000000' | '#0b0e14' | '#f4f6fa' | '#ffffff';
-export type StageTab = 'simulation' | 'mask' | 'original';
+export type StageTab = 'simulation' | 'mask' | 'original' | 'waves';
+export type WaveSignalType = 'square' | 'sawtooth' | 'triangle' | 'pulse' | 'rectified' | 'image_signal';
+export type WaveLayoutMode = 'grid_iterations' | 'harmonic_cascade';
 export type VideoFormat = 'mp4' | 'mov';
 export type CanvasAspect = '9:16' | '16:9' | '1:1';
 export type SoundPreset = 'tiktok_crystal' | 'soft_harmonic' | 'digital_pulse';
@@ -193,6 +195,11 @@ export interface StudioConfig {
   showFormula: boolean;
   showRefGhost: boolean;
   loopPlayback: boolean;
+  waveSignal: WaveSignalType;
+  waveLayout: WaveLayoutMode;
+  waveMaxHarmonics: number;
+  waveAutoIterate: boolean;
+  waveShowComponents: boolean;
 }
 
 export interface BackendHealth {
@@ -248,6 +255,7 @@ export interface BatchComputeResponse {
 
 export interface StudioStatusSnapshot {
   hasImage: boolean;
+  isParametricSource: boolean;
   imageName: string;
   imageDims: string;
   sourceThumbUrl: string;
@@ -258,6 +266,7 @@ export interface StudioStatusSnapshot {
   isGenerating: boolean;
   loadingMessage: string;
   isPlaying: boolean;
+  isWavePlaying: boolean;
   progress: number;
   canvasAspect: CanvasAspect;
   activeViewTab: StageTab;

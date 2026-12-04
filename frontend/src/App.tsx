@@ -61,6 +61,11 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
     showFormula: true,
     showRefGhost: false,
     loopPlayback: true,
+    waveSignal: 'square',
+    waveLayout: 'grid_iterations',
+    waveMaxHarmonics: 25,
+    waveAutoIterate: true,
+    waveShowComponents: true,
   };
 }
 
@@ -223,7 +228,6 @@ export const App: React.FC = () => {
           }
           executeDirectSourceAction(() => engine.loadFromUrl(trimmed));
         }}
-        onLoadParametric={() => executeDirectSourceAction(() => engine.loadParametricTest())}
         onClearSource={() => executeDirectSourceAction(() => engine.clearSource())}
         onPasteClipboardClick={() => void handlePasteButtonClick()}
         onClearPickedBg={() => engine.clearAllBgSeeds()}
@@ -243,7 +247,8 @@ export const App: React.FC = () => {
           onClearBgSeeds={() => engine.clearAllBgSeeds()}
           onCompareOriginalChange={(active) => engine.setCompareOriginal(active)}
           onToggleCompareOriginal={() => engine.toggleCompareOriginal()}
-          onOverlayTestClick={() => executeDirectSourceAction(() => engine.loadParametricTest())}
+          onStartParametricPi={() => executeDirectSourceAction(() => engine.loadParametricTest())}
+          onReturnManualMode={() => engine.returnToManualImageMode()}
         />
 
         <TransportBar

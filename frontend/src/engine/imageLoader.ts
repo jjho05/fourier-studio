@@ -2,7 +2,6 @@ import type { LoadedImageSource } from '../types/fourier';
 import { fetchImageViaBackend } from './apiBridge';
 
 const LOGICAL_STAGE_W = 1080;
-const LOGICAL_STAGE_H = 1920;
 const MAX_READABLE_DIM = 4096;
 
 export function verifyReadablePixels(img: HTMLImageElement, label = 'imagen'): HTMLCanvasElement {

@@ -454,6 +454,124 @@ export async function exportFourierVideoOffline(params: {
     onStatus,
   } = params;
 
+  const tStart = performance.now();
+  const speed = config.speed / 10;
+  const strokeW = config.strokeWidth / 10;
+  const fillAlpha = config.fillAlpha / 100;
+  const circleAlpha = config.circleAlpha / 100;
+
+  const sched = computeTimelineSchedule(timelineStages, speed);
+  const drawDurationSec = sched.totalDurationSec;
+  const holdSec = 0.25;
+  const totalDurationSec = drawDurationSec + holdSec;
+  const scoreForExport = analyzeFourierAudioScore(timelineStages, width, height, speed) ?? audioScore;
+
+  if (format === 'webm') {
+    const fps = 30;
+    const drawFrames = Math.max(1, Math.round(drawDurationSec * fps));
+    const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
+
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = width;
+    offCanvas.height = height;
+    const offCtx = offCanvas.getContext('2d');
+    if (!offCtx) throw new Error('Contexto offscreen 2D no disponible.');
+
+    const offSharp = document.createElement('canvas');
+    offSharp.width = width;
+    offSharp.height = height;
+    drawPosterLayerTo(offSharp.getContext('2d')!, width, height, 1.0, extraction, layout);
+
+    const offLines = document.createElement('canvas');
+    offLines.width = width;
+    offLines.height = height;
+    const offLinesCtx = offLines.getContext('2d')!;
+
+    const offReveal = document.createElement('canvas');
+    offReveal.width = width;
+    offReveal.height = height;
+    const offRevealCtx = offReveal.getContext('2d')!;
+
+    const offComp = document.createElement('canvas');
+    offComp.width = width;
+    offComp.height = height;
+    const offCompCtx = offComp.getContext('2d')!;
+
+    const stream = offCanvas.captureStream(fps);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    const donePromise = new Promise<Blob>((resolve) => {
+      recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+    });
+
+    const offCursor: TimelineCursor = { stageIndex: -1, stepIndex: -1 };
+    const finalArms = timelineStages.length > 0 ? timelineStages[timelineStages.length - 1].arms : [];
+
+    recorder.start();
+    for (let f = 0; f < totalFrames; f++) {
+      if (shouldAbort()) {
+        recorder.stop();
+        await donePromise;
+        throw new Error('Exportación cancelada.');
+      }
+      const prog = Math.min(1.0, f / Math.max(1, drawFrames - 1));
+      const resolved = advanceCursorToTimeline(
+        timelineStages,
+        offCursor,
+        prog,
+        offLinesCtx,
+        offRevealCtx,
+        strokeW,
+        config.bridgeStyle,
+        config.canvasBg,
+        1.0,
+        width,
+        height,
+        speed,
+      );
+      renderCompositeFrame({
+        targetCtx: offCtx,
+        linesCanvas: offLines,
+        sharpCanvas: offSharp,
+        compCanvas: offComp,
+        compCtx: offCompCtx,
+        bufW: width,
+        bufH: height,
+        logicalW: width,
+        logicalH: height,
+        scale: 1.0,
+        progress: prog,
+        fillAlpha,
+        circleAlpha,
+        renderMode: config.renderMode,
+        canvasBg: config.canvasBg,
+        showGhost: config.showRefGhost,
+        showFormula: config.showFormula,
+        topText: config.topText,
+        watermark: config.watermark,
+        stageInfo: resolved,
+        fallbackArms: finalArms,
+        energyPct,
+      });
+      if (f % 4 === 0) {
+        onStatus(`Grabando WEBM ${Math.min(95, Math.round((f / totalFrames) * 95))}%`);
+      }
+      await new Promise((r) => window.setTimeout(r, 1000 / fps));
+    }
+    recorder.stop();
+    const blob = await donePromise;
+    return {
+      blob,
+      filename: `fourier_studio_${Date.now()}.webm`,
+      elapsedSec: (performance.now() - tStart) / 1000,
+      fps,
+    };
+  }
+
   let fps = 60;
   const bitrate = Math.round(Math.max(8_500_000, width * height * 5.8));
   let avcCfg = await findSupportedAvcConfig(width, height, fps, bitrate);
@@ -465,21 +583,10 @@ export async function exportFourierVideoOffline(params: {
     throw new Error('Tu navegador no soporta VideoEncoder H.264 hardware/software.');
   }
 
-  const speed = config.speed / 10;
-  const strokeW = config.strokeWidth / 10;
-  const fillAlpha = config.fillAlpha / 100;
-  const circleAlpha = config.circleAlpha / 100;
-  const soundVol = config.soundEnabled ? config.soundVol / 100 : 0;
-
-  const sched = computeTimelineSchedule(timelineStages, speed);
-  const drawDurationSec = sched.totalDurationSec;
-  const holdSec = 0.25;
-  const totalDurationSec = drawDurationSec + holdSec;
   const drawFrames = Math.round(drawDurationSec * fps);
   const totalFrames = Math.round(totalDurationSec * fps);
-  const scoreForExport = analyzeFourierAudioScore(timelineStages, width, height, speed) ?? audioScore;
+  const soundVol = config.soundEnabled ? config.soundVol / 100 : 0;
 
-  const tStart = performance.now();
   onStatus('Generando Audio...');
 
   let videoEncoder: VideoEncoder | null = null;
@@ -583,6 +690,8 @@ export async function exportFourierVideoOffline(params: {
         canvasBg: config.canvasBg,
         showGhost: config.showRefGhost,
         showFormula: config.showFormula,
+        topText: config.topText,
+        watermark: config.watermark,
         stageInfo: resolved,
         fallbackArms: finalArms,
         energyPct,

@@ -884,6 +884,8 @@ export interface CompositeFrameOptions {
   canvasBg: string;
   showGhost: boolean;
   showFormula: boolean;
+  topText?: string;
+  watermark?: string;
   stageInfo: ResolvedTimeline | null;
   fallbackArms: ReadonlyArray<ArmSnapshot>;
   energyPct: number;
@@ -908,6 +910,8 @@ export function renderCompositeFrame(opts: CompositeFrameOptions): void {
     canvasBg,
     showGhost,
     showFormula,
+    topText = '',
+    watermark = '',
     stageInfo,
     fallbackArms,
     energyPct,
@@ -1044,7 +1048,58 @@ export function renderCompositeFrame(opts: CompositeFrameOptions): void {
   }
 
   drawFormulaBannerTo(targetCtx, logicalW, logicalH, canvasBg, showFormula, stageInfo, fallbackArms, energyPct);
+  drawFourierTextOverlaysTo(targetCtx, logicalW, logicalH, canvasBg, showFormula, topText, watermark);
   targetCtx.restore();
+}
+
+function drawFourierTextOverlaysTo(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  canvasBg: CanvasBgMode | string,
+  showFormula: boolean,
+  topText: string,
+  watermark: string,
+): void {
+  const s = Math.min(w, h) / 1080;
+  const isLight = isLightCanvasBg(canvasBg);
+  const titleLines = (topText || '').split('\n').filter((l) => l.trim().length > 0);
+  if (titleLines.length > 0) {
+    ctx.save();
+    const fontSize = Math.round(58 * s);
+    ctx.font = `900 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, Math.round(12 * s));
+    ctx.strokeStyle = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(0, 0, 0, 0.9)';
+    ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
+    const isPortrait = h / Math.max(1, w) >= 1.25;
+    const startY = showFormula ? (isPortrait ? h * 0.16 : h * 0.21) : h * 0.11;
+    const lh = fontSize * 1.12;
+    titleLines.forEach((line, i) => {
+      const y = startY + i * lh;
+      ctx.strokeText(line, w / 2, y);
+      ctx.fillText(line, w / 2, y);
+    });
+    ctx.restore();
+  }
+
+  const wm = (watermark || '').trim();
+  if (wm.length > 0) {
+    ctx.save();
+    const wmSize = Math.round(28 * s);
+    ctx.font = `800 ${wmSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2, Math.round(6 * s));
+    ctx.strokeStyle = isLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.78)';
+    ctx.fillStyle = isLight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.88)';
+    ctx.strokeText(wm, w / 2, h * 0.94);
+    ctx.fillText(wm, w / 2, h * 0.94);
+    ctx.restore();
+  }
 }
 
 function drawCheckerboardRect(

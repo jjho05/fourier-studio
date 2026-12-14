@@ -63,6 +63,8 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
     soundVol: 70,
     showFormula: true,
     showRefGhost: false,
+    topText: '',
+    watermark: '',
     loopPlayback: true,
     waveSignal: 'square',
     waveLayout: 'grid_iterations',

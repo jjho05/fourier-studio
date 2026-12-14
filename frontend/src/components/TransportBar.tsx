@@ -179,6 +179,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
         >
           <option value="mp4">MP4 1080p</option>
           <option value="mov">MOV QuickTime</option>
+          <option value="webm">WebM</option>
         </select>
         <button
           id="btnExportVideo"
@@ -196,9 +197,7 @@ export const TransportBar: React.FC<TransportBarProps> = ({
           <span id="recordText">
             {snapshot.isRecording
               ? snapshot.recordText
-              : videoFormat === 'mov'
-                ? 'Generar MOV'
-                : 'Generar MP4'}
+              : `Generar ${videoFormat.toUpperCase()}`}
           </span>
         </button>
       </div>

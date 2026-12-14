@@ -1086,6 +1086,54 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
 
                 <div className="macos-audio-card">
                   <div className="macos-audio-head">
+                    <span className="macos-prop-label">Título y marca en video</span>
+                    <button
+                      type="button"
+                      className="macos-btn macos-btn-xs"
+                      disabled={isBusy}
+                      onClick={() => onUpdateConfig({ topText: '', watermark: '' })}
+                    >
+                      Limpiar
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    {[
+                      { label: 'General', top: 'CAN YOU GUESS\nWHAT THIS IS?' },
+                      { label: 'Fourier', top: 'FOURIER SERIES\nREVEAL' },
+                      { label: '¿Qué es?', top: '¿ADIVINAS\nQUÉ ES?' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={`macos-btn macos-btn-xs ${config.topText === preset.top ? 'is-active' : ''}`}
+                        disabled={isBusy}
+                        onClick={() => onUpdateConfig({ topText: preset.top })}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    className="macos-input"
+                    rows={2}
+                    style={{ resize: 'vertical', minHeight: '42px', fontFamily: 'inherit' }}
+                    placeholder="Título opcional arriba..."
+                    disabled={isBusy}
+                    value={config.topText}
+                    onChange={(e) => onUpdateConfig({ topText: e.target.value })}
+                  />
+                  <input
+                    type="text"
+                    className="macos-input"
+                    placeholder="Marca de agua opcional (@cuenta)"
+                    disabled={isBusy}
+                    value={config.watermark}
+                    onChange={(e) => onUpdateConfig({ watermark: e.target.value })}
+                  />
+                </div>
+
+                <div className="macos-audio-card">
+                  <div className="macos-audio-head">
                     <span className="macos-prop-label">Timbre de audio</span>
                     <button
                       id="btnTestSound"

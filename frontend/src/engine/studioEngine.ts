@@ -223,8 +223,56 @@ export class FourierStudioEngine {
       this.resizeObserver.observe(hostEl);
     }
 
-    this.syncLiveCanvasDimensions(false);
-    this.startLoop();
+    this.syncLiveCanvasDimensions(this.hasGenerated);
+    this.renderCurrentFrameImmediate();
+    if (canvas) {
+      this.startLoop();
+    }
+  }
+
+  /** Pauses RAF/audio and detaches canvas when switching away without losing loaded session. */
+  suspend(): void {
+    this.isPlaying = false;
+    this.isWavePlaying = false;
+    this.liveAudio.silence();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    this.liveCanvas = null;
+    this.liveCtx = null;
+    this.hostEl = null;
+    this.emitSnapshot();
+  }
+
+  exportCurrentImageCanvas(): { canvas: HTMLCanvasElement; name: string } | null {
+    if (!this.source) return null;
+    const c = document.createElement('canvas');
+    c.width = this.source.canvas.width;
+    c.height = this.source.canvas.height;
+    const ctx = c.getContext('2d');
+    if (ctx) ctx.drawImage(this.source.canvas, 0, 0);
+    return { canvas: c, name: this.source.name };
+  }
+
+  importExternalCanvas(canvas: HTMLCanvasElement, name: string): void {
+    if (this.isGenerating || this.isRecording) return;
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    const ctx = copy.getContext('2d');
+    if (ctx) ctx.drawImage(canvas, 0, 0);
+    this.applyLoadedSource({
+      canvas: copy,
+      name,
+      width: copy.width,
+      height: copy.height,
+      originType: 'clipboard',
+    });
   }
 
   unmount(): void {
@@ -578,6 +626,8 @@ export class FourierStudioEngine {
       canvasBg: this.config.canvasBg,
       showGhost: this.config.showRefGhost,
       showFormula: this.config.showFormula,
+      topText: this.config.topText,
+      watermark: this.config.watermark,
       stageInfo: resolved,
       fallbackArms: this.finalArms,
       energyPct: this.parsevalEnergyPct,
@@ -1425,7 +1475,8 @@ export class FourierStudioEngine {
     } finally {
       if (!handedOffToFallback) {
         this.isRecording = false;
-        this.recordText = format === 'mov' ? 'Generar MOV' : 'Generar MP4';
+        this.recordText =
+          format === 'mov' ? 'Generar MOV' : format === 'webm' ? 'Generar WEBM' : 'Generar MP4';
         this.emitSnapshot();
       }
     }
@@ -1467,7 +1518,8 @@ export class FourierStudioEngine {
       this.recordedChunks = [];
       this.fallbackMediaRecorder = null;
       this.isRecording = false;
-      this.recordText = format === 'mov' ? 'Generar MOV' : 'Generar MP4';
+      this.recordText =
+        format === 'mov' ? 'Generar MOV' : format === 'webm' ? 'Generar WEBM' : 'Generar MP4';
       this.urlFeedback = 'Error en la grabación MediaRecorder del navegador.';
       this.urlFeedbackError = true;
       this.emitSnapshot();
@@ -1483,7 +1535,8 @@ export class FourierStudioEngine {
       }
       this.fallbackMediaRecorder = null;
       this.isRecording = false;
-      this.recordText = format === 'mov' ? 'Generar MOV' : 'Generar MP4';
+      this.recordText =
+        format === 'mov' ? 'Generar MOV' : format === 'webm' ? 'Generar WEBM' : 'Generar MP4';
       this.emitSnapshot();
     };
     try {

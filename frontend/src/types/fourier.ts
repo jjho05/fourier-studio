@@ -10,7 +10,7 @@ export type CanvasBgMode = string; // '#000000' | '#0b0e14' | '#f4f6fa' | '#ffff
 export type StageTab = 'simulation' | 'mask' | 'original' | 'waves';
 export type WaveSignalType = 'square' | 'sawtooth' | 'triangle' | 'pulse' | 'rectified' | 'image_signal';
 export type WaveLayoutMode = 'grid_iterations' | 'harmonic_cascade';
-export type VideoFormat = 'mp4' | 'mov';
+export type VideoFormat = 'mp4' | 'mov' | 'webm';
 export type CanvasAspect = '9:16' | '16:9' | '1:1';
 export type SoundPreset = 'tiktok_crystal' | 'soft_harmonic' | 'digital_pulse';
 
@@ -196,6 +196,8 @@ export interface StudioConfig {
   soundVol: number; // 0..100
   showFormula: boolean;
   showRefGhost: boolean;
+  topText: string;
+  watermark: string;
   loopPlayback: boolean;
   waveSignal: WaveSignalType;
   waveLayout: WaveLayoutMode;

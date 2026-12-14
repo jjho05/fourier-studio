@@ -370,16 +370,25 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           <div id="emptyOverlay" className="stage-overlay workspace-empty-state">
             <h2 className="overlay-title">Espacio de trabajo Fourier</h2>
             <p className="overlay-desc">
-              Arrastra una imagen aquí, pégala con Ctrl+V o selecciónala desde tu equipo.
+              Arrastra una imagen aquí, pégala con Ctrl+V, selecciónala o prueba la curva π al instante.
             </p>
-            <button
-              id="btnOverlayUpload"
-              type="button"
-              className="macos-btn is-accent"
-              onClick={() => document.getElementById('imageUpload')?.click()}
-            >
-              Seleccionar imagen…
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                id="btnOverlayUpload"
+                type="button"
+                className="macos-btn is-accent"
+                onClick={() => document.getElementById('imageUpload')?.click()}
+              >
+                Seleccionar imagen…
+              </button>
+              <button
+                type="button"
+                className="macos-btn"
+                onClick={onStartParametricPi}
+              >
+                Probar Simulación π
+              </button>
+            </div>
           </div>
         )}
 

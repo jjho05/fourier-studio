@@ -1049,7 +1049,7 @@ export class FourierStudioEngine {
       this.emitSnapshot();
       return;
     }
-    this.setViewTab(this.hasGenerated ? 'simulation' : 'original');
+    this.setViewTab(this.hasGenerated ? 'simulation' : 'mask');
   }
 
   handleCanvasClick(clientX: number, clientY: number): void {

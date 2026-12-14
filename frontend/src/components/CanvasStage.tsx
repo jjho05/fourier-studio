@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { CanvasAspect, CanvasBgMode, StageTab, StudioStatusSnapshot } from '../types/fourier';
+import { isLightCanvasBg } from '../engine/renderer2d';
 
 interface CanvasStageProps {
   snapshot: StudioStatusSnapshot;
@@ -120,7 +121,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const isPiMode = !isWaveMode && snapshot.isParametricSource;
   const isSpecialMode = isWaveMode || isPiMode;
   const showMaskTools = snapshot.hasImage && snapshot.activeViewTab === 'mask' && !isBusy;
-  const isLightWorkspace = canvasBg === '#ffffff' || canvasBg === '#f4f6fa';
+  const isLightWorkspace = isLightCanvasBg(canvasBg);
   const showOriginCornerPip =
     snapshot.hasImage &&
     snapshot.hasGenerated &&
@@ -262,7 +263,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             ))}
           </div>
 
-          {snapshot.hasImage && snapshot.activeViewTab !== 'simulation' && (
+          {!isWaveMode && snapshot.hasImage && snapshot.activeViewTab !== 'simulation' && (
             <button
               id="btnCompareSplit"
               type="button"
@@ -318,7 +319,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               title="Volver al modo de ingresar imágenes manualmente"
               onClick={onReturnManualMode}
             >
-              ← Subir imagen
+              {!snapshot.isParametricSource && snapshot.hasImage ? '← Volver a imagen' : '← Subir imagen'}
             </button>
           )}
         </div>
@@ -383,7 +384,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         )}
 
         {snapshot.isGenerating && (
-          <div id="loadingOverlay" className="stage-overlay workspace-loading-state">
+          <div
+            id="loadingOverlay"
+            className="stage-overlay workspace-loading-state"
+            style={{ backgroundColor: canvasBg }}
+          >
             <div className="spinner-ring" aria-hidden="true" />
             <p className="overlay-title">{snapshot.loadingMessage}</p>
           </div>

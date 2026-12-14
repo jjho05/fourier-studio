@@ -6,7 +6,7 @@ export type RenderMode = 'tiktok_exact' | 'photo_exact' | 'vectors_only' | 'silh
 export type TraceMode = 'single' | 'multi';
 export type BridgeStyle = 'hidden' | 'faint' | 'solid';
 export type RevealMode = 'progressive' | 'simultaneous';
-export type CanvasBgMode = '#000000' | '#0b0e14' | '#f4f6fa' | '#ffffff';
+export type CanvasBgMode = string; // '#000000' | '#0b0e14' | '#f4f6fa' | '#ffffff' | '#rrggbb'
 export type StageTab = 'simulation' | 'mask' | 'original' | 'waves';
 export type WaveSignalType = 'square' | 'sawtooth' | 'triangle' | 'pulse' | 'rectified' | 'image_signal';
 export type WaveLayoutMode = 'grid_iterations' | 'harmonic_cascade';
@@ -178,6 +178,8 @@ export interface StudioConfig {
   strokeColorPref: string; // 'auto' | 'none' | 'white' | 'cyan' | 'coral' | 'image' | '#rrggbb'
   strokeCustomHex: string;
   canvasBg: CanvasBgMode;
+  canvasBgPref: string; // 'auto' | 'custom' | '#000000' | '#0b0e14' | '#0f172a' | ...
+  canvasBgCustomHex: string;
   traceMode: TraceMode;
   bridgeStyle: BridgeStyle;
   revealMode: RevealMode;

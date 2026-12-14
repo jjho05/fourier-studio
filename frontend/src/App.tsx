@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CanvasStage } from './components/CanvasStage';
 import { SidebarControls } from './components/SidebarControls';
 import { TransportBar } from './components/TransportBar';
+import { extractDroppedImageFromDataTransfer } from './engine/imageLoader';
 import { FourierStudioEngine } from './engine/studioEngine';
 import type {
   CanvasAspect,
@@ -44,6 +45,8 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
     strokeColorPref: 'auto',
     strokeCustomHex: isLight ? STROKE_BLUE_LIGHT : STROKE_BLUE_DARK,
     canvasBg: isLight ? '#f4f6fa' : '#000000',
+    canvasBgPref: 'auto',
+    canvasBgCustomHex: isLight ? '#e2e8f0' : '#0f172a',
     traceMode: 'single',
     bridgeStyle: 'hidden',
     revealMode: 'progressive',
@@ -72,6 +75,7 @@ function buildInitialConfig(theme: ResolvedTheme): StudioConfig {
 export const App: React.FC = () => {
   const [themePref, setThemePref] = useState<ThemePreference>(getInitialThemePref);
   const [videoFormat, setVideoFormat] = useState<VideoFormat>('mp4');
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   const engineRef = useRef<FourierStudioEngine | null>(null);
   if (!engineRef.current) {
@@ -98,10 +102,12 @@ export const App: React.FC = () => {
     const apply = () => {
       const resolved = resolveTheme(themePref);
       document.documentElement.setAttribute('data-theme', resolved);
-      const targetBg = resolved === 'light' ? '#f4f6fa' : '#000000';
       const cur = engine.getConfig();
-      if (cur.canvasBg !== targetBg) {
-        engine.updateConfig({ canvasBg: targetBg });
+      if (cur.canvasBgPref === 'auto') {
+        const targetBg = resolved === 'light' ? '#f4f6fa' : '#000000';
+        if (cur.canvasBg !== targetBg) {
+          engine.updateConfig({ canvasBg: targetBg });
+        }
       }
     };
     apply();
@@ -155,15 +161,66 @@ export const App: React.FC = () => {
       }
     };
     window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
+
+    let dragCounter = 0;
+    const onDragEnter = (e: DragEvent) => {
+      if (!e.dataTransfer) return;
+      e.preventDefault();
+      dragCounter++;
+      setIsDraggingFile(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      setIsDraggingFile(true);
+    };
+    const onDragLeave = (e: DragEvent) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0 || e.relatedTarget === null) {
+        dragCounter = 0;
+        setIsDraggingFile(false);
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      dragCounter = 0;
+      setIsDraggingFile(false);
+      const { file, url } = extractDroppedImageFromDataTransfer(e.dataTransfer);
+      if (file) {
+        executeDirectSourceAction(() => engine.loadFromFile(file));
+        return;
+      }
+      if (url) {
+        executeDirectSourceAction(() => engine.loadFromUrl(url));
+      }
+    };
+
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+
+    return () => {
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
   }, [engine, executeDirectSourceAction]);
 
   const handleUpdateConfig = useCallback(
     (partial: Partial<StudioConfig>) => {
-      setConfig((prev) => ({ ...prev, ...partial }));
-      engine.updateConfig(partial);
+      let nextPartial = partial;
+      if (partial.canvasBgPref === 'auto' && !partial.canvasBg) {
+        const autoHex = resolveTheme(themePref) === 'light' ? '#f4f6fa' : '#000000';
+        nextPartial = { ...partial, canvasBg: autoHex };
+      }
+      setConfig((prev) => ({ ...prev, ...nextPartial }));
+      engine.updateConfig(nextPartial);
     },
-    [engine],
+    [engine, themePref],
   );
 
   const handleMountCanvas = useCallback(
@@ -213,6 +270,14 @@ export const App: React.FC = () => {
 
   return (
     <div className="studio-shell">
+      {isDraggingFile && (
+        <div className="global-drop-overlay" aria-hidden="true">
+          <div className="global-drop-box">
+            <strong>Suelta tu imagen aquí</strong>
+            <span>PNG, JPG, WebP, SVG o imagen arrastrada desde el navegador</span>
+          </div>
+        </div>
+      )}
       <SidebarControls
         config={config}
         snapshot={snapshot}

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { extractUrlFromDataTransfer } from '../engine/imageLoader';
 import { isNoFillRenderMode } from '../engine/fourierMath';
 import type {
   BgMode,
@@ -35,6 +34,17 @@ const RENDER_MODE_ITEMS: ReadonlyArray<{ id: RenderMode; label: string }> = [
   { id: 'silhouette_only', label: 'Silueta' },
 ];
 
+const CANVAS_BG_SWATCHES: ReadonlyArray<{ key: string; label: string; color?: string }> = [
+  { key: 'auto', label: 'Automático (según tema)' },
+  { key: '#000000', label: 'Negro puro (#000000)', color: '#000000' },
+  { key: '#0b0e14', label: 'Obsidiana (#0b0e14)', color: '#0b0e14' },
+  { key: '#0f172a', label: 'Azul medianoche (#0f172a)', color: '#0f172a' },
+  { key: '#1e1b4b', label: 'Índigo profundo (#1e1b4b)', color: '#1e1b4b' },
+  { key: '#064e3b', label: 'Esmeralda oscuro (#064e3b)', color: '#064e3b' },
+  { key: '#e2e8f0', label: 'Gris pizarra (#e2e8f0)', color: '#e2e8f0' },
+  { key: '#ffffff', label: 'Blanco puro (#ffffff)', color: '#ffffff' },
+];
+
 const STROKE_SWATCHES: ReadonlyArray<{ key: string; label: string; color?: string }> = [
   { key: 'none', label: 'Sin contorno (solo relleno)' },
   { key: 'auto', label: 'Automático (contraste)' },
@@ -51,6 +61,74 @@ function rangeFillStyle(val: number, min: number, max: number): React.CSSPropert
   const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
   return { '--range-pct': `${pct.toFixed(1)}%` } as React.CSSProperties;
 }
+
+interface CanvasBgPickerProps {
+  config: StudioConfig;
+  isBusy: boolean;
+  onUpdateConfig: (partial: Partial<StudioConfig>) => void;
+}
+
+const CanvasBgPicker: React.FC<CanvasBgPickerProps> = ({ config, isBusy, onUpdateConfig }) => {
+  const isCustomCanvasBgHex =
+    config.canvasBgPref === 'custom' ||
+    (config.canvasBgPref !== 'auto' &&
+      !CANVAS_BG_SWATCHES.some((s) => s.key === config.canvasBgPref));
+  const canvasBgLabel = config.canvasBgPref === 'auto' ? 'Auto' : config.canvasBg;
+
+  return (
+    <div className="macos-color-block">
+      <div className="macos-slider-head">
+        <span>Color del fondo</span>
+        <span id="lblCanvasBgHex" className="macos-val-text">{canvasBgLabel}</span>
+      </div>
+      <div id="selCanvasBg" className="macos-swatch-bar">
+        {CANVAS_BG_SWATCHES.map((sw) => {
+          const isSelected = config.canvasBgPref === sw.key;
+          return (
+            <button
+              key={sw.key}
+              type="button"
+              aria-label={sw.label}
+              title={sw.label}
+              disabled={isBusy}
+              className={`macos-swatch ${sw.key === 'auto' ? 'is-auto' : ''} ${
+                isSelected ? 'is-selected' : ''
+              }`}
+              style={sw.color ? { backgroundColor: sw.color } : undefined}
+              onClick={() =>
+                onUpdateConfig(
+                  sw.key === 'auto'
+                    ? { canvasBgPref: 'auto' }
+                    : { canvasBgPref: sw.key, canvasBg: sw.key },
+                )
+              }
+            />
+          );
+        })}
+        <label
+          htmlFor="clrCanvasBgCustom"
+          className={`macos-custom-color ${isCustomCanvasBgHex ? 'is-selected' : ''}`}
+          style={isBusy ? { opacity: 0.45, pointerEvents: 'none' } : undefined}
+          title="Elegir cualquier color de fondo personalizado"
+        >
+          <input
+            id="clrCanvasBgCustom"
+            type="color"
+            disabled={isBusy}
+            value={isCustomCanvasBgHex ? config.canvasBg : config.canvasBgCustomHex}
+            onChange={(e) =>
+              onUpdateConfig({
+                canvasBgPref: 'custom',
+                canvasBg: e.target.value,
+                canvasBgCustomHex: e.target.value,
+              })
+            }
+          />
+        </label>
+      </div>
+    </div>
+  );
+};
 
 export const SidebarControls: React.FC<SidebarControlsProps> = ({
   config,
@@ -114,20 +192,8 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
                   ? config.strokeCustomHex
                   : config.strokeColorPref;
 
-  const handleDrop = (e: React.DragEvent<HTMLElement>) => {
-    e.preventDefault();
+  const handleSidebarDrop = () => {
     setIsDragOver(false);
-    if (isBusy) return;
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0 && files[0].type.startsWith('image/')) {
-      onLoadFile(files[0]);
-      return;
-    }
-    const droppedUrl = extractUrlFromDataTransfer(e.dataTransfer);
-    if (droppedUrl) {
-      setUrlInput(droppedUrl);
-      onLoadUrl(droppedUrl);
-    }
   };
 
   return (
@@ -139,7 +205,7 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
         setIsDragOver(true);
       }}
       onDragLeave={() => setIsDragOver(false)}
-      onDrop={handleDrop}
+      onDrop={handleSidebarDrop}
     >
       {/* Toolbar superior estilo macOS (una sola fila limpia) */}
       <header className="macos-toolbar">
@@ -309,6 +375,8 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
                   onChange={(e) => onUpdateConfig({ circleAlpha: Number(e.target.value) })}
                 />
               </div>
+
+              <CanvasBgPicker config={config} isBusy={isBusy} onUpdateConfig={onUpdateConfig} />
 
               <div className="macos-toggle-group">
                 <label className="macos-toggle-row">
@@ -735,6 +803,8 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
               </label>
             </div>
           </div>
+
+          <CanvasBgPicker config={config} isBusy={isBusy} onUpdateConfig={onUpdateConfig} />
 
           {!(config.strokeColorPref === 'none' && !noFill) && (
             <div className="macos-slider-group">

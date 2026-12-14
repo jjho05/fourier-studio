@@ -1,4 +1,5 @@
 import type { ArmSnapshot, WaveLayoutMode, WaveSignalType } from '../types/fourier';
+import { isLightCanvasBg } from './renderer2d';
 
 export interface Harmonic1DTerm {
   freq: number;
@@ -45,7 +46,7 @@ interface WavePalette {
 }
 
 function getWavePalette(canvasBg: string): WavePalette {
-  const isLight = canvasBg === '#ffffff' || canvasBg === '#f4f6fa';
+  const isLight = isLightCanvasBg(canvasBg);
   if (isLight) {
     return {
       isLight: true,
@@ -266,24 +267,28 @@ function drawOscilloscopeCell(opts: OscilloscopeCellOpts): void {
 
   if (w < 60 || h < 40 || terms.length === 0) return;
 
-  const ui = Math.min(w / 720, h / (compact ? 180 : 380));
-  const cy = y + h * (compact ? 0.54 : 0.53);
+  const headerPad = compact ? Math.max(15, 20 * (w / 720)) : Math.max(18, 24 * (w / 720));
+  const innerH = Math.max(40, h - headerPad);
+  const ui = Math.min(w / 720, innerH / (compact ? 170 : 350));
+  const cy = y + headerPad + innerH * 0.54;
 
   // Geometría proporcional idéntica a los diagramas clásicos de Fourier
-  const maxAmpR = Math.min(h * (compact ? 0.34 : 0.31), w * (compact ? 0.11 : 0.145));
+  const maxAmpR = Math.min(innerH * (compact ? 0.31 : 0.29), w * (compact ? 0.11 : 0.145));
   const phasorCx = x + Math.max(maxAmpR * 1.48, w * (compact ? 0.15 : 0.19));
   const axisX = phasorCx + maxAmpR * (compact ? 1.55 : 1.72);
   const axisRight = x + w - Math.max(16, w * 0.045);
   const waveSpanW = Math.max(40, axisRight - axisX - 18 * ui);
-  const axisHalfH = maxAmpR * (compact ? 1.28 : 1.38);
+  const axisHalfH = maxAmpR * (compact ? 1.24 : 1.32);
 
-  // Etiqueta discreta de la iteración / armónico arriba del eje o fasor
+  // Etiqueta discreta arriba del bloque, separada de la flecha del eje Y
   ctx.save();
-  ctx.font = `500 ${Math.max(11, Math.round((compact ? 13 : 15) * ui))}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif`;
+  const labelFontPx = Math.max(10.5, Math.round((compact ? 12.5 : 14.5) * ui));
+  ctx.font = `500 ${labelFontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif`;
   ctx.fillStyle = pal.muted;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'bottom';
-  ctx.fillText(badgeText, phasorCx - maxAmpR * 0.95, cy - axisHalfH - (compact ? 4 : 10) * ui);
+  ctx.textBaseline = 'top';
+  const labelX = Math.max(x + 4, phasorCx - maxAmpR * 0.95);
+  ctx.fillText(badgeText, labelX, y + 2, Math.max(40, x + w - labelX - 6));
   ctx.restore();
 
   // 1. Ejes cartesianos con flecha superior y marcas de periodo (T, 2T, 3T)
@@ -498,7 +503,7 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
   if (showFormula) {
     const meta = getWaveFormulaMeta(signalType);
     const s = Math.min(logicalW / 1920, logicalH / 1080);
-    const cardW = Math.min(logicalW * 0.56, 760 * Math.max(0.8, s));
+    const cardW = Math.min(logicalW * 0.88, 760 * Math.max(0.85, s));
     const cardH = 88 * Math.max(0.85, s);
     const bx = (logicalW - cardW) / 2;
     const by = 18;
@@ -519,7 +524,7 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
     const subInfo = autoIterate
       ? `${meta.title}  ·  Iterando N = ${activeIterCount} / ${totalAvailable} ondas`
       : `${meta.title}  ·  N = ${totalAvailable} ondas activas`;
-    targetCtx.fillText(subInfo, logicalW / 2, by + cardH * 0.31);
+    targetCtx.fillText(subInfo, logicalW / 2, by + cardH * 0.31, cardW - 28);
 
     targetCtx.fillStyle = pal.fg;
     targetCtx.font = `italic ${Math.round(24 * Math.max(0.85, s))}px Georgia, "Times New Roman", serif`;
@@ -531,6 +536,7 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
   const padX = logicalW * 0.035;
   const availW = logicalW - padX * 2;
   const availH = logicalH - topOffset - 24;
+  const isPortrait = logicalH > logicalW * 1.15;
 
   if (layoutMode === 'grid_iterations') {
     // Cuadrícula 2×2 estilo referencia clásica mostrando 4 etapas progresivas de iteración
@@ -549,12 +555,14 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
             activeIterCount,
           ];
 
-    const colW = availW / 2;
-    const rowH = availH / 2;
+    const cols = isPortrait ? 1 : 2;
+    const rows = isPortrait ? 4 : 2;
+    const colW = availW / cols;
+    const rowH = availH / rows;
 
     for (let idx = 0; idx < 4; idx++) {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
       const cellX = padX + col * colW;
       const cellY = topOffset + row * rowH;
       const kCount = Math.max(1, Math.min(totalAvailable, counts[idx]));
@@ -581,14 +589,14 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
     }
   } else {
     // Modo Desglose Onda por Onda: Arriba la suma iterativa, abajo cada armónico individual animado
-    const heroH = availH * 0.50;
+    const heroH = availH * (isPortrait ? 0.36 : 0.50);
     const activeTerms = allTerms.slice(0, activeIterCount);
 
     drawOscilloscopeCell({
       ctx: targetCtx,
-      x: padX + availW * 0.06,
+      x: padX + (isPortrait ? 8 : availW * 0.06),
       y: topOffset,
-      w: availW * 0.88,
+      w: isPortrait ? availW - 16 : availW * 0.88,
       h: heroH,
       terms: activeTerms,
       phaseRad,
@@ -609,19 +617,21 @@ export function renderFourierWavesFrame(opts: WaveRenderOptions): void {
     targetCtx.lineTo(padX + availW - 24, topOffset + heroH + 4);
     targetCtx.stroke();
 
-    // Cuadrícula 2×2 inferior con las primeras 4 ondas individuales animadas por separado
+    // Cuadrícula inferior (1×4 en vertical 9:16 o 2×2 en horizontal) con las primeras 4 ondas individuales
     const individualCount = Math.min(4, totalAvailable);
     const subTop = topOffset + heroH + 12;
     const subH = availH - heroH - 12;
-    const colW = availW / 2;
-    const rowH = subH / 2;
+    const subCols = isPortrait ? 1 : 2;
+    const subRows = isPortrait ? 4 : 2;
+    const colW = availW / subCols;
+    const rowH = subH / subRows;
     const indivColors = pal.isLight
       ? ['#e11d48', '#7c3aed', '#059669', '#d97706']
       : ['#ff5c8a', '#a78bfa', '#34d399', '#fbbf24'];
 
     for (let i = 0; i < individualCount; i++) {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
+      const col = i % subCols;
+      const row = Math.floor(i / subCols);
       const term = allTerms[i];
       const isIncludedNow = i < activeIterCount;
       // Escalar ligeramente armónicos altos individuales para que se aprecie su oscilación propia

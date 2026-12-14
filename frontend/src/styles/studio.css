@@ -1070,107 +1070,7 @@ input[type='range'] {
   }
 }
 
-/* Responsive Mobile Layout */
-@media (max-width: 960px) {
-  html,
-  body,
-  #root {
-    height: auto;
-    min-height: 100%;
-    overflow: auto;
-  }
-
-  .studio-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
-    height: auto;
-    overflow: visible;
-  }
-
-  .stage-column {
-    order: 1;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .stage-main {
-    flex: none;
-    overflow: visible;
-  }
-
-  .stage-viewport {
-    container-type: normal;
-    flex: none;
-    padding: 10px;
-  }
-
-  .stage-topbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-
-  .stage-topbar-left {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-
-  .aspect-pill-group {
-    width: 100%;
-    justify-content: space-between;
-    padding: 3px 6px 3px 10px;
-  }
-
-  .aspect-btn {
-    flex: 1;
-    text-align: center;
-    padding: 5px 6px;
-  }
-
-  .view-tabs {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .view-tab {
-    padding: 6px 4px;
-    font-size: 0.7rem;
-    text-align: center;
-  }
-
-  .stat-pill {
-    border-radius: 8px;
-    font-size: 0.68rem;
-    line-height: 1.35;
-  }
-
-  .canvas-frame {
-    width: min(100%, 400px, calc((100dvh - 150px) * var(--frame-w) / var(--frame-h)));
-    height: auto;
-    max-height: calc(100dvh - 150px);
-  }
-
-  .sidebar {
-    order: 2;
-    height: auto;
-    border-right: none;
-    border-top: 1px solid var(--border-subtle);
-    overflow: visible;
-  }
-
-  .sidebar-scroll {
-    overflow: visible;
-  }
-
-  .transport-bar {
-    padding: 10px 12px;
-  }
-}
+/* Responsive Mobile Layout moved to end of file so macOS rules never override breakpoints */
 
 /* Confirmation Modal */
 .confirm-backdrop {
@@ -2301,13 +2201,14 @@ input[type='range'] {
    Open Infinite Workspace, Zoom HUD & Stage Bars
    ========================================================= */
 .macos-stage-bar {
-  height: 44px;
-  padding: 0 16px;
+  min-height: 44px;
+  height: auto;
+  padding: 6px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: nowrap;
+  gap: 8px 12px;
+  flex-wrap: wrap;
   background: var(--bg-panel);
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
@@ -2317,9 +2218,10 @@ input[type='range'] {
 .macos-stage-bar .stage-topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Asegurar contraste nítido en los botones segmentados de Formato y Vista */
@@ -2350,7 +2252,6 @@ input[type='range'] {
   cursor: grab;
   user-select: none;
   touch-action: none;
-  transition: background-color 0.18s ease;
 }
 
 .workspace-canvas-area.is-panning {
@@ -2385,7 +2286,7 @@ input[type='range'] {
 }
 
 .workspace-canvas-area.is-light-ws .workspace-empty-state {
-  background: rgba(244, 246, 250, 0.72);
+  background: rgba(244, 246, 250, 0.78);
 }
 
 .workspace-canvas-area.is-light-ws .workspace-loading-state {
@@ -2397,14 +2298,23 @@ input[type='range'] {
   font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--text-primary);
+  color: #f5f5f7;
 }
 
 .workspace-empty-state .overlay-desc {
   font-size: 12.5px;
-  color: var(--text-secondary);
+  color: rgba(245, 245, 247, 0.72);
   max-width: 370px;
   line-height: 1.5;
+}
+
+.workspace-canvas-area.is-light-ws .workspace-empty-state .overlay-title,
+.workspace-canvas-area.is-light-ws .workspace-loading-state .overlay-title {
+  color: #0f172a;
+}
+
+.workspace-canvas-area.is-light-ws .workspace-empty-state .overlay-desc {
+  color: #475569;
 }
 
 /* Floating Eyedropper & Zoom HUD (Light & Dark Adaptive) */
@@ -2634,4 +2544,242 @@ input[type='range'] {
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
+}
+
+/* =========================================================
+   Authoritative Responsive Mobile & Tablet Rules
+   ========================================================= */
+@media (max-width: 960px) {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  .studio-shell {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .stage-column {
+    order: 1;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .stage-main {
+    flex: none;
+    overflow: visible;
+  }
+
+  .macos-stage-bar {
+    height: auto;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .macos-stage-bar .stage-topbar-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .stage-stats-row {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .macos-stage-telemetry {
+    max-width: 100%;
+    white-space: normal;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  /* Conservar container-type: size en altura definida para que 9:16, 1:1 y 16:9 escalen exacto en móvil */
+  .stage-viewport.workspace-canvas-area {
+    flex: none;
+    height: clamp(320px, 56dvh, 520px);
+    container-type: size;
+    padding: 8px;
+  }
+
+  .workspace-artboard {
+    height: min(calc(100cqh - 16px), calc((100cqw - 16px) * var(--frame-h) / var(--frame-w)));
+  }
+
+  .macos-sidebar {
+    order: 2;
+    height: auto;
+    border-right: 0;
+    border-top: 1px solid var(--border-subtle);
+    overflow: visible;
+  }
+
+  .macos-inspector-scroll {
+    overflow: visible;
+    padding: 8px 14px 28px;
+  }
+
+  .transport-bar {
+    padding: 8px 10px;
+    gap: 6px 8px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .macos-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .macos-brand-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .macos-stage-bar .macos-seg {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .macos-stage-bar .macos-seg-btn {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  .stage-viewport.workspace-canvas-area {
+    height: clamp(280px, 50dvh, 420px);
+    padding: 6px;
+  }
+
+  .workspace-empty-state {
+    padding: 16px;
+  }
+
+  .workspace-empty-state .overlay-desc {
+    max-width: 100%;
+    font-size: 12px;
+  }
+
+  .macos-hud-pill {
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 134px);
+    padding: 4px 8px;
+    font-size: 10.5px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .workspace-zoom-hud {
+    right: 8px;
+    bottom: 8px;
+    padding: 2px;
+  }
+
+  .zoom-hud-readout {
+    min-width: 38px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .zoom-hud-reset {
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+
+  .workspace-origin-pip {
+    left: 8px;
+    bottom: 8px;
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .origin-pip-frame {
+    width: 54px;
+    height: 54px;
+  }
+
+  .transport-bar .scrub-wrap {
+    flex: 1 1 100%;
+    order: 1;
+    min-width: 0;
+  }
+
+  .transport-bar .transport-group:first-child {
+    order: 2;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .transport-bar .transport-group:last-child {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .transport-bar .btn-tiktok {
+    flex: 1 1 auto;
+  }
+
+  .macos-prop-row {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .macos-swatch-bar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+}
+
+.global-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(10, 14, 24, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.global-drop-box {
+  padding: 28px 36px;
+  border-radius: 18px;
+  border: 2px dashed var(--accent);
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+.global-drop-box strong {
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.global-drop-box span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
 }

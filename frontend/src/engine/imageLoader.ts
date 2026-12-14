@@ -68,6 +68,14 @@ export function unwrapClientImageUrl(rawUrl: string): string {
   return trimmed;
 }
 
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|svg|avif|ico)$/i;
+
+export function isSupportedImageFile(file: File | null | undefined): file is File {
+  if (!file) return false;
+  if (file.type && file.type.startsWith('image/')) return true;
+  return IMAGE_EXT_RE.test(file.name);
+}
+
 export function extractUrlFromDataTransfer(dt: DataTransfer | null): string | null {
   if (!dt) return null;
   const htmlData = dt.getData('text/html');
@@ -91,6 +99,29 @@ export function extractUrlFromDataTransfer(dt: DataTransfer | null): string | nu
     return plain;
   }
   return null;
+}
+
+export function extractDroppedImageFromDataTransfer(
+  dt: DataTransfer | null,
+): { file?: File; url?: string } {
+  if (!dt) return {};
+  if (dt.files && dt.files.length > 0) {
+    for (let i = 0; i < dt.files.length; i++) {
+      if (isSupportedImageFile(dt.files[i])) return { file: dt.files[i] };
+    }
+  }
+  if (dt.items && dt.items.length > 0) {
+    for (let i = 0; i < dt.items.length; i++) {
+      const item = dt.items[i];
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (isSupportedImageFile(f)) return { file: f };
+      }
+    }
+  }
+  const url = extractUrlFromDataTransfer(dt);
+  if (url) return { url };
+  return {};
 }
 
 export async function loadImageFromFile(file: File): Promise<LoadedImageSource> {
